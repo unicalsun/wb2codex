@@ -2,7 +2,7 @@
 
 <img src="docs/banner.svg" alt="WorkBuddy → Codex" width="100%">
 
-# workbuddy2codex
+# workbuddy2codex， 在此感谢开发者  Zhiyang Liu  
 
 **把 WorkBuddy 的模型接进 Codex / Claude Code，顺手给你一本精确到「每一次对话」的积分账。**
 
@@ -324,4 +324,4 @@ env_key = "OPENAI_API_KEY"
 
 ## License
 
-[MIT](LICENSE) © 2026 Zhiyang Liu
+[MIT](LICENSE) © 2026 Zhiyang Liu (基于该作者的做的一个归档，感谢作者的贡献， thanks from Evan Sun)
