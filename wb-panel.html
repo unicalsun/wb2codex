@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WorkBuddy 网关 · 控制台</title>
+<style>
+/* ============ 主题变量 ============ */
+:root{
+  --bg:#f3f2ef; --card:rgba(255,255,255,.78); --card2:rgba(255,255,255,.55);
+  --line:rgba(0,0,0,.09); --line2:rgba(0,0,0,.055);
+  --fg:#1d1d1f; --fg2:#3a3a3c; --sub:#7c7c80; --sub2:#a9a9ad;
+  --blue:#0071e3; --blue-bg:rgba(0,113,227,.10); --blue-line:rgba(0,113,227,.14);
+  --violet:#af52de; --violet-bg:rgba(175,82,222,.10);
+  --green:#248a3d; --green-s:#34c759; --green-bg:rgba(52,199,89,.12); --green-line:rgba(52,199,89,.28);
+  --orange:#b25000; --orange-s:#ff9500; --orange-bg:rgba(255,149,0,.13);
+  --red:#d70015; --red-bg:rgba(255,59,48,.11);
+  --r:16px; --r2:11px; --glass:blur(20px) saturate(1.35);
+  --shadow:0 1px 2px rgba(0,0,0,.03),0 10px 28px rgba(0,0,0,.05);
+  --glow:radial-gradient(880px 420px at 6% -8%, rgba(0,113,227,.14), transparent 62%),
+         radial-gradient(760px 380px at 96% -2%, rgba(175,82,222,.12), transparent 60%),
+         radial-gradient(660px 320px at 90% 86%, rgba(255,149,0,.09), transparent 62%),
+         radial-gradient(720px 360px at 44% 110%, rgba(52,199,89,.09), transparent 62%);
+  --logo:linear-gradient(150deg,#3b9bff,#af52de);
+}
+
+[data-theme="dark"]{
+  --bg:#0d1117; --card:#161b22; --card2:#1c2128;
+  --line:#30363d; --line2:#21262d;
+  --fg:#e6edf3; --fg2:#c9d1d9; --sub:#8b949e; --sub2:#6e7681;
+  --blue:#58a6ff; --blue-bg:rgba(88,166,255,.12); --blue-line:rgba(88,166,255,.2);
+  --violet:#bc8cff; --violet-bg:rgba(188,140,255,.12);
+  --green:#3fb950; --green-s:#3fb950; --green-bg:rgba(63,185,80,.14); --green-line:rgba(63,185,80,.32);
+  --orange:#d29922; --orange-s:#e3b341; --orange-bg:rgba(210,153,34,.14);
+  --red:#f85149; --red-bg:rgba(248,81,73,.13);
+  --r:16px; --r2:11px; --glass:none;
+  --shadow:0 1px 2px rgba(1,4,9,.4);
+  --glow:none;
+  --logo:linear-gradient(150deg,#58a6ff,#1f6feb);
+}
+
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--fg);font-size:15px;line-height:1.6;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;background-image:var(--glow);
+  display:flex;overflow:hidden;transition:background-color .25s,color .25s;
+}
+::selection{background:var(--blue-bg)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(128,128,128,.32);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+b,strong{font-weight:650}
+.mono{font-family:var(--mono);font-size:12.5px}
+.sub{color:var(--sub)}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.v{font-variant-numeric:tabular-nums}
+.bad{color:var(--red)}
+.warn{color:var(--orange)}
+
+
+/* ============ 实时数据：加载态 / 离线横幅 / 新组件 ============ */
+#boot{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:120;
+  display:flex;align-items:center;gap:9px;padding:8px 16px;border-radius:999px;
+  background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);
+  backdrop-filter:var(--glass);-webkit-backdrop-filter:var(--glass);
+  font-size:13px;color:var(--sub);transition:opacity .25s}
+#boot.off{opacity:0;pointer-events:none}
+#boot .sp{width:13px;height:13px;border-radius:50%;border:2px solid var(--blue);
+  border-top-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#offline{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:120;
+  display:none;align-items:center;gap:9px;padding:8px 15px;border-radius:999px;
+  background:var(--orange-bg);border:1px solid rgba(255,149,0,.28);font-size:12.5px;color:var(--orange)}
+#offline.on{display:flex}
+/* 剩余用量估算 */
+.est{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.est .big{font-size:40px}
+/* 热力图 */
+.hmwrap{overflow-x:auto;padding-bottom:4px}
+.hm{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);gap:3px;min-width:max-content}
+.hm i{width:11px;height:11px;border-radius:2px;background:var(--blue);cursor:default}
+.hm i.z{background:rgba(128,128,128,.13)}
+.hm i.o1{opacity:.28}.hm i.o2{opacity:.48}.hm i.o3{opacity:.68}.hm i.o4{opacity:.9}
+.hmlg{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11.5px;color:var(--sub2)}
+.hmlg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+
+/* ============ 丰富化：彩色图标块 / hero 渐变 / 导航色条 ============ */
+.kpi-ic{position:absolute;top:15px;right:15px;width:34px;height:34px;border-radius:10px;
+  display:grid;place-items:center;backdrop-filter:var(--glass);-webkit-backdrop-filter:var(--glass)}
+.kpi-ic svg{width:17px;height:17px}
+.kpi-ic.b{background:var(--blue-bg);color:var(--blue)}
+.kpi-ic.o{background:var(--orange-bg);color:var(--orange)}
+.kpi-ic.g{background:var(--green-bg);color:var(--green)}
+.card.hero{position:relative;overflow:hidden;
+  background:linear-gradient(150deg,rgba(0,113,227,.075),rgba(175,82,222,.055)),var(--card)}
+[data-theme="dark"] .card.hero{background:linear-gradient(150deg,rgba(88,166,255,.09),rgba(188,140,255,.07)),var(--card)}
+.hero .big{background:linear-gradient(120deg,var(--blue),var(--violet));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.nav{position:relative}
+.nav.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,var(--blue),var(--violet))}
+
+/* ============ 左侧导航 ============ */
+.rail{width:222px;flex:0 0 222px;padding:16px 12px;display:flex;flex-direction:column;gap:2px;
+  border-right:1px solid var(--line);background:var(--card2);
+  backdrop-filter:var(--glass);-webkit-backdrop-filter:var(--glass);overflow-y:auto;transition:width .2s}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
+.logo{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;
+  font-size:13px;font-weight:700;background:var(--logo);
+  box-shadow:0 2px 10px var(--blue-line)}
+.brand b{font-size:14.5px;font-weight:650;display:block;letter-spacing:-.1px}
+.brand span{font-size:11.5px;color:var(--sub)}
+.grp{font-size:11.5px;color:var(--sub2);padding:14px 9px 5px;letter-spacing:.3px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:9px;cursor:pointer;
+  color:var(--fg2);font-size:13.5px;border:1px solid transparent;user-select:none;white-space:nowrap}
+.nav:hover{background:rgba(128,128,128,.1)}
+.nav.on{background:var(--card);border-color:var(--line);color:var(--fg);font-weight:600;box-shadow:var(--shadow)}
+.nav svg{width:16px;height:16px;flex:0 0 16px;opacity:.7}
+.nav.on svg{opacity:1;color:var(--blue)}
+.rail .sp{flex:1}
+.accmin{display:flex;align-items:center;gap:9px;padding:9px;border-radius:11px;
+  background:var(--card);border:1px solid var(--line)}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:0 0 28px;
+  font-size:12px;font-weight:650;color:#7a4a10;background:linear-gradient(150deg,#ffd08a,#ff9f5a)}
+.accmin b{font-size:12.5px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.accmin span{font-size:11px;color:var(--sub)}
+
+/* ============ 主区 ============ */
+.main{flex:1;overflow-y:auto;padding:26px 30px 88px;min-width:0}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.top h1{font-size:23px;font-weight:660;letter-spacing:-.3px}
+.top p{color:var(--sub);font-size:13.5px;margin-top:3px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 11px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card);color:var(--sub);white-space:nowrap}
+.pill b{color:var(--fg);font-weight:600}
+.pill.ok{color:var(--green);border-color:var(--green-line);background:var(--green-bg)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green-s);box-shadow:0 0 0 3px var(--green-bg)}
+
+.btn{font:inherit;font-size:13px;padding:6px 13px;border-radius:9px;cursor:pointer;border:1px solid var(--line);
+  background:var(--card);color:var(--fg);font-weight:500;white-space:nowrap;transition:border-color .15s,background .15s}
+.btn:hover{border-color:rgba(128,128,128,.4)}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.p:hover{filter:brightness(1.08)}
+.btn.s{padding:5px 10px;font-size:12.5px}
+.btn.dgr{color:var(--red);border-color:rgba(255,59,48,.3)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  backdrop-filter:var(--glass);-webkit-backdrop-filter:var(--glass);
+  box-shadow:var(--shadow);padding:18px 20px;font-size:13.5px;transition:background-color .25s,border-color .25s}
+.ct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.ct h3{font-size:14px;font-weight:640;letter-spacing:-.1px}
+.ct .hint{font-size:12.5px;color:var(--sub)}
+.g{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ghero{grid-template-columns:1.6fr 1fr 1fr}
+.mt{margin-top:14px}
+
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0}
+.kv span{color:var(--sub);flex:0 0 auto}
+.kv b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.kv+.kv{border-top:1px solid var(--line2)}
+
+.lbl{font-size:12.5px;color:var(--sub);margin-bottom:7px}
+.big{font-size:34px;font-weight:680;letter-spacing:-.9px;line-height:1.06;font-variant-numeric:tabular-nums}
+.big small{font-size:14px;font-weight:500;color:var(--sub);letter-spacing:0;margin-left:3px}
+.hero .big{font-size:48px}
+.bar{height:6px;border-radius:99px;background:rgba(128,128,128,.16);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--violet))}
+.bar.o i{background:linear-gradient(90deg,var(--orange-s),var(--orange))}
+
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--sub);padding:0 9px 8px;
+  border-bottom:1px solid var(--line);white-space:nowrap;user-select:none}
+th.sortable{cursor:pointer}
+th.sortable:hover{color:var(--fg)}
+th .ar{opacity:.45;font-size:10px;margin-left:3px}
+td{padding:9px 9px;border-bottom:1px solid var(--line2);font-size:13.5px;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(128,128,128,.07)}
+.scroll{max-height:340px;overflow:auto;margin:0 -6px;padding:0 6px}
+
+.tags{display:inline-flex;gap:5px;flex-wrap:wrap}
+.tg{font-size:11.5px;padding:2px 8px;border-radius:6px;background:rgba(128,128,128,.13);color:var(--sub);white-space:nowrap}
+.tg.b{background:var(--blue-bg);color:var(--blue)}
+.tg.g{background:var(--green-bg);color:var(--green)}
+.tg.o{background:var(--orange-bg);color:var(--orange)}
+.tg.r{background:var(--red-bg);color:var(--red)}
+
+.row{display:flex;align-items:center;gap:10px}
+.row.b{justify-content:space-between}
+.row.w{flex-wrap:wrap}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt20{margin-top:20px}
+.fs12{font-size:12.5px}.fs13{font-size:13px}
+.empty{padding:26px 18px;text-align:center;color:var(--sub2);font-size:13px;line-height:1.7}
+.empty .ic{font-size:22px;opacity:.5;display:block;margin-bottom:6px}
+
+.seg{display:inline-flex;background:rgba(128,128,128,.13);border-radius:9px;padding:2px;gap:2px}
+.seg button{font:inherit;font-size:12.5px;padding:4px 11px;border:0;border-radius:7px;background:transparent;
+  color:var(--sub);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+.inp{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--fg);width:100%;max-width:230px}
+.inp:focus{outline:none;border-color:var(--blue)}
+.sw{width:40px;height:23px;border-radius:99px;background:rgba(128,128,128,.3);position:relative;cursor:pointer;flex:0 0 40px;transition:background .18s}
+.sw::after{content:"";position:absolute;width:19px;height:19px;border-radius:50%;background:#fff;top:2px;left:2px;
+  box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .18s}
+.sw.on{background:var(--green-s)}
+.sw.on::after{left:19px}
+
+
+/* ============ 账号管理 ============ */
+.tb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:13px}
+.tb-g{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tb .sep{width:1px;height:20px;background:var(--line);margin:0 3px;flex:0 0 1px}
+.btn.xs{padding:3px 9px;font-size:12px;border-radius:7px}
+.btn.xs.dgr{padding:3px 8px}
+.acct-tbl td{vertical-align:middle}
+.acct-tbl .c{text-align:center}
+.acct-name{font-size:13.5px;font-weight:640;display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.note-chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-left:6px;
+  border:1px dashed var(--line);color:var(--sub2);cursor:pointer;vertical-align:middle}
+.note-chip:hover{border-color:var(--blue);color:var(--blue)}
+.acct-meta{font-size:11.5px;color:var(--sub2);margin-top:3px}
+.id-btn-group{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;vertical-align:middle}
+.id-btn{font:inherit;font-size:11px;padding:2px 7px;border:none;background:var(--card2);color:var(--sub);cursor:pointer}
+.id-btn+.id-btn{border-left:1px solid var(--line)}
+.id-btn.on{background:var(--blue);color:#fff;font-weight:600}
+.acct-ops{display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:center}
+.acts{display:flex;gap:5px;flex-wrap:wrap}
+.filters{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.sel{font:inherit;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--fg2);cursor:pointer}
+
+/* 账号健康快照 */
+.hcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(238px,1fr))}
+.hc{border:1px solid var(--line);border-radius:var(--r2);background:var(--card2);padding:13px 14px}
+.hc .hd{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.hc .hd b{font-size:13.5px;font-weight:640;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hc .m{font-size:12px;color:var(--sub);margin-top:2px}
+.hc .bar{margin-top:11px}
+
+/* 图表 */
+.chartbox{position:relative;height:132px;display:flex;align-items:flex-end;gap:3px;padding-top:6px}
+.chartbox i{flex:1;min-width:3px;min-height:2px;border-radius:3px 3px 0 0;
+  background:linear-gradient(180deg,var(--blue),var(--violet));transition:height .3s;cursor:pointer}
+.chartbox i.z{background:rgba(128,128,128,.14)}
+.chartbox i:hover{filter:brightness(1.2)}
+.xax{display:flex;gap:3px;margin-top:7px}
+.xax span{flex:1;text-align:center;font-size:10.5px;color:var(--sub2)}
+.tip{position:fixed;z-index:200;pointer-events:none;opacity:0;transition:opacity .12s;
+  background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:12.5px;
+  box-shadow:var(--shadow);backdrop-filter:blur(14px);white-space:nowrap}
+.tip.on{opacity:1}
+
+/* 日志 */
+.log{font-family:var(--mono);font-size:12.5px;line-height:1.85;max-height:380px;overflow:auto}
+.log .li{display:flex;gap:10px;padding:1px 0}
+.log .li t{color:var(--sub2);flex:0 0 62px}
+.log .li b{flex:0 0 46px;font-weight:600}
+.log .i b{color:var(--blue)}.log .w b{color:var(--orange)}.log .e b{color:var(--red)}.log .s b{color:var(--sub)}
+.log .li p{color:var(--fg2);white-space:pre-wrap;word-break:break-all;flex:1}
+
+/* 任务 / 客户端 / 设置 */
+.task{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--line);
+  border-radius:var(--r2);background:var(--card2)}
+.task .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:0 0 30px;font-size:12px;
+  background:var(--blue-bg);color:var(--blue);font-weight:600}
+.task .ic.g{background:var(--green-bg);color:var(--green)}
+.task h4{font-size:13.5px;font-weight:640}
+.task p{font-size:12px;color:var(--sub)}
+.task .sp{flex:1}
+.chk{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:0 0 18px;
+  color:#fff;font-size:10px;background:var(--green-s)}
+.chk.no{background:transparent;border:1.5px solid rgba(128,128,128,.35)}
+
+.cli{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);
+  border-radius:var(--r2);background:var(--card2);flex-wrap:wrap}
+.cli .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 34px;
+  font-size:12px;font-weight:700;color:#fff;background:#555}
+.cli h4{font-size:14px;font-weight:640}
+.cli p{font-size:12.5px;color:var(--sub)}
+.cli .sp{flex:1}
+
+.set{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;flex-wrap:wrap}
+.set+.set{border-top:1px solid var(--line2)}
+.set h4{font-size:13.5px;font-weight:640}
+.set p{font-size:12px;color:var(--sub);margin-top:1px}
+
+.note{padding:11px 13px;border-radius:var(--r2);font-size:12.5px;color:var(--sub);
+  background:var(--blue-bg);border:1px solid var(--blue-line);line-height:1.7}
+.note b{color:var(--fg)}
+.warnbox{background:var(--orange-bg);border-color:rgba(255,149,0,.22)}
+
+/* 弹窗 / 浮层 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.34);z-index:300;display:none;
+  align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(3px)}
+.mask.on{display:flex}
+.dlg{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(430px,100%);
+  box-shadow:0 24px 70px rgba(0,0,0,.3)}
+.dlg h3{font-size:16px;font-weight:660;margin-bottom:8px}
+.dlg p{font-size:13.5px;color:var(--sub);line-height:1.7;margin-bottom:18px}
+.dlg .row{justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(12px);z-index:400;
+  background:var(--fg);color:var(--bg);font-size:13px;padding:9px 16px;border-radius:999px;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 8px 26px rgba(0,0,0,.25)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 底部浮动工具条 */
+.dock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:150;
+  display:flex;gap:4px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--line);
+  box-shadow:var(--shadow);backdrop-filter:blur(20px)}
+.dock button{width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--sub);
+  cursor:pointer;display:grid;place-items:center}
+.dock button:hover{background:rgba(128,128,128,.14);color:var(--fg)}
+.dock button.on{color:var(--blue)}
+.dock svg{width:17px;height:17px}
+
+.page{display:none}
+.page.on{display:block}
+/* 模型清单：紧凑 / 详细 */
+#t-models .dcol{display:none}
+#t-models.detail .dcol{display:table-cell}
+#t-models td.dsub{display:none}
+#t-models.detail td.dsub{display:table-cell}
+.yn{color:var(--green);font-weight:600}
+.no2{color:var(--sub2)}
+
+/* ============ 响应式 ============ */
+@media (max-width:1240px){
+  .ghero{grid-template-columns:1fr 1fr}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:1080px){
+  .rail{width:64px;flex:0 0 64px;align-items:center}
+  .rail .brand div,.rail .grp,.rail .nav span,.rail .accmin div{display:none}
+  .nav{justify-content:center;padding:10px}
+  .main{padding:22px 20px 88px}
+  .g2,.g3,.g4,.ghero{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .top h1{font-size:20px}
+  .hero .big{font-size:38px}
+  .main{padding:16px 14px 88px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ 左侧导航 ============ -->
+<aside class="rail">
+  <div class="brand">
+    <div class="logo">W</div>
+    <div style="flex:1"><b>WorkBuddy 网关</b><span id="rail-host">127.0.0.1:8788</span></div>
+    <button class="btn s" id="rail-theme" title="切换深浅色" style="padding:5px 9px">&#9684;</button>
+  </div>
+  <div class="grp">基本功能</div>
+  <div class="nav on" data-p="gw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>网关与账号</span></div>
+  <div class="nav" data-p="task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6L9 17l-5-5"/></svg><span>任务与福利</span></div>
+  <div class="nav" data-p="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>数据看板</span></div>
+  <div class="nav" data-p="agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M9 9l3 3-3 3"/></svg><span>智能体配置</span></div>
+  <div class="nav" data-p="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>运行日志</span></div>
+  <div class="nav" data-p="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>设置</span></div>
+  <div class="grp">其他</div>
+  <div class="nav" data-p="mcp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10v4M10 10v4M14 10v4M18 10v4"/></svg><span>MCP</span></div>
+  <div class="nav" data-p="skill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z"/></svg><span>Skills</span></div>
+  <div class="nav" data-p="prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v12H8l-4 4z"/></svg><span>提示词</span></div>
+  <div class="nav" data-p="conv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 11-3-6.2"/><path d="M21 3v5h-5"/></svg><span>会话</span></div>
+  <div class="nav" data-p="auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg><span>授权中心</span></div>
+  <div class="nav" data-p="usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 15l4-6 4 4 4-7"/></svg><span>用量统计</span></div>
+  <div class="sp"></div>
+  <div class="accmin">
+    <div class="av">羊</div>
+    <div><b>六只羊🐑</b><span id="rail-credits">余额 —</span></div>
+  </div>
+  <a class="nav" href="/upstream" target="_blank" rel="noopener"
+     style="margin-top:6px;font-size:12.5px;color:var(--sub2)"
+     title="上游原看板（密码 admin），排查问题时用">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>
+    <span>原看板</span></a>
+</aside>
+
+<main class="main" id="main">
+
+  <!-- ============ 网关与账号 ============ -->
+  <section class="page on" id="p-gw">
+    <div class="top">
+      <div><h1>网关与账号</h1><p>账号健康、网关状态、当日用量与请求流水</p></div>
+      <div class="tools">
+        <span class="pill ok"><span class="dot"></span>网关运行中</span>
+        <span class="pill">监听 <b>127.0.0.1:8788</b></span>
+        <button class="btn" data-confirm="将重新读取桌面客户端凭证并加入账号池，需要客户端正在运行。">从桌面端导入</button>
+        <button class="btn p">+ 添加账号</button>
+      </div>
+    </div>
+
+    <div class="g ghero">
+      <div class="card hero">
+        <div class="kpi-ic b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="13.5" rx="3"/><path d="M2.5 10.5h19"/><circle cx="17" cy="14.8" r="1.3" fill="currentColor" stroke="none"/></svg></div>
+        <div class="lbl">积分余额</div>
+        <div class="big" id="v-remain">—</div>
+        <div class="bar mt12"><i id="v-bar" style="width:0%"></i></div>
+        <div class="row b mt12 fs12 sub">
+          <span>总额 <b class="v" id="v-size">—</b></span>
+          <span>已用 <b class="v" id="v-used">—</b>（<b class="v" id="v-pct">—</b>）</span>
+        </div>
+        <div class="mt12 fs12 sub" id="v-expire">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-ic o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2.5 5 13.2h5.6L9.6 21.5 18.5 10.3h-5.9L13 2.5z"/></svg></div>
+        <div class="lbl">今日消耗</div>
+        <div class="big" id="v-today">—</div>
+        <div class="kv mt8"><span>请求</span><b id="v-treq">—</b></div>
+        <div class="kv"><span>tokens</span><b id="v-ttok">—</b></div>
+      </div>
+      <div class="card">
+        <div class="kpi-ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M9 15.3l2.1 2.1 4-4.2"/></svg></div>
+        <div class="lbl">签到</div>
+        <div class="big" id="v-streak">—</div>
+        <div class="kv mt8"><span>今日</span><b id="v-checkin">—</b></div>
+        <div class="kv"><span>每次奖励</span><b id="v-daily">—</b></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="ct"><h3>账号健康快照</h3><span class="hint" id="acc-hint">—</span></div>
+      <div class="hcards" id="acc-cards"></div>
+    </div>
+
+<div class="card mt">
+  <div class="ct"><h3>账号管理</h3>
+    <div class="row"><span class="hint" id="acc-tbl-hint">国内版共 1 个 · 启用 1 个</span>
+      <button class="btn xs" data-confirm="将把当前列表（含备注、权重、出站身份）导出为 JSON 文件，凭据以加密形式存放。">导出全部</button></div></div>
+
+  <div class="tb">
+    <div class="tb-g">
+      <button class="btn xs p" data-confirm="打开登录弹窗：浏览器 OAuth 或粘贴 token 两种方式，导入后立即计入账号池。">添加</button>
+      <button class="btn xs" data-act="scan_desktop" data-confirm="需要 WorkBuddy 桌面端正在运行且已登录；网关会从进程内存回收密钥解开 $wbEncrypted 信封，只读、密钥不落盘。">扫描桌面客户端</button>
+      <button class="btn xs" data-confirm="打开「签到与活跃记录」面板（本页下方），只看签到与每日活跃的流水。">签到记录</button>
+      <button class="btn xs" onclick="doImport()" data-confirm="">导入</button>
+      <button class="btn xs" onclick="doExport()">导出</button>
+    </div>
+    <span class="sep"></span>
+    <div class="tb-g">
+      <button class="btn xs" data-act="refresh_credits" data-confirm="逐个账号向上游查一次余额，约 1~3 秒，会消耗一次上游请求。">一键刷新积分</button>
+      <button class="btn xs" data-act="refresh_tokens" data-confirm="逐个刷新所有账号的上游访问凭证。">一键刷新凭证</button>
+      <button class="btn xs" data-act="test_all" data-confirm="每个账号各发一条最小请求 + 一条本机连通性测试（真实请求，会消耗少量积分），能分清「账号坏了」和「本机断网了」。">一键测试</button>
+    </div>
+    <span class="sep"></span>
+    <div class="tb-g">
+      <button class="btn xs" data-act="checkin" data-confirm="Buddy 加油站签到：领取当日加油奖励。">Buddy 加油站签到</button>
+      <button class="btn xs" data-act="assign_proxy" data-confirm="把尚未绑定出口的已启用账号，依次分配到已启用的代理槽；已有绑定的账号不受影响。">一键分配代理</button>
+      <button class="btn xs" id="btnCycleId" data-act="product_all" data-product="vscode" data-confirm="把全部账号的出站身份切到 VSC（VSCode 插件）。三种身份对应不同的出站指纹与配额通道。">一键切换所有出站身份：WB</button>
+    </div>
+    <span class="sep"></span>
+    <div class="tb-g">
+      <button class="btn xs" data-act="set_all" data-enabled="1" data-confirm="启用所有账号。">全部启用</button>
+      <button class="btn xs dgr" data-act="set_all" data-enabled="0" data-confirm="停用所有账号。停用后 Codex 的请求会直接失败，确认？">全部停用</button>
+    </div>
+  </div>
+
+  <div class="scroll" style="max-height:none">
+    <table class="acct-tbl" id="t-acc">
+      <thead><tr>
+        <th class="c" style="width:74px">版本</th>
+        <th style="width:210px">账号</th>
+        <th class="c" style="width:76px">状态</th>
+        <th class="c" style="width:150px">今日活动</th>
+        <th class="c" style="width:92px">出口</th>
+        <th class="c" style="width:66px">权重</th>
+        <th style="width:150px">积分</th>
+        <th class="n" style="width:64px">请求</th>
+        <th class="n" style="width:82px">总 token</th>
+        <th class="n" style="width:78px">缓存</th>
+        <th class="c" style="width:236px">操作</th>
+      </tr></thead>
+      <tbody id="t-acc-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mt">
+  <div class="ct"><h3>签到与活跃记录</h3>
+    <div class="filters">
+      <select class="sel" id="act-range"><option>今日</option><option selected>近 7 天</option><option>近 30 天</option><option>全部</option></select>
+      <select class="sel" id="act-task"><option>全部任务</option><option>国内版签到</option><option>国际版每日活跃</option></select>
+      <select class="sel" id="act-res"><option>全部结果</option><option>成功</option><option>失败</option></select>
+      <select class="sel" id="act-acct"><option>全部账号</option><option selected>六只羊🐑</option></select>
+      <button class="btn s" onclick="refreshData().then(function(){toast('已刷新')})">刷新</button>
+    </div></div>
+  <table>
+    <thead><tr><th style="width:130px">时间</th><th style="width:120px">账号</th><th class="c" style="width:76px">区域</th>
+      <th style="width:130px">任务</th><th class="c" style="width:76px">来源</th><th class="c" style="width:76px">结果</th><th>说明</th></tr></thead>
+    <tbody id="t-act-body"></tbody>
+  </table>
+</div>
+
+
+    <div class="g g2 mt">
+      <div class="card">
+        <div class="ct"><h3>网关状态</h3><span class="hint" id="cat-src">—</span></div>
+        <div class="kv"><span>监听地址</span><b class="mono">http://127.0.0.1:8788/v1</b></div>
+        <div class="kv"><span>API Key 鉴权</span><b class="tg g">关闭 · 仅本机</b></div>
+        <div class="kv"><span>上游区域</span><span class="row"><b id="v-realm">国内版 cn</b><button class="btn s" data-confirm="切换到国际版会改变所有未绑定区域的 Key 走向，且需要国际版账号。">切换</button></span></div>
+        <div class="kv"><span>上游地址</span><b class="mono">www.workbuddy.cn</b></div>
+        <div class="kv"><span>User-Agent</span><b class="mono">WorkBuddy/5.8.4 CLI/2.161.0</b></div>
+        <div class="kv"><span>模型目录</span><b id="v-mcount">—</b></div>
+        <div class="kv"><span>本地网络工具</span><b class="tg g">已开启</b></div>
+        <div class="ct mt16"><h3>当前禁用 / 冷却</h3></div>
+        <div class="empty" id="disabled-box"><span class="ic">○</span>无。账号与模型均在正常服务状态。</div>
+      </div>
+
+      <div class="card">
+        <div class="ct"><h3>最近请求</h3>
+          <div class="row"><span class="hint" id="recent-hint">—</span><button class="btn s" data-confirm="将把当前筛选出的请求流水导出为 CSV。">导出</button></div></div>
+        <div class="scroll" style="max-height:300px">
+          <table id="t-recent">
+            <thead><tr>
+              <th class="sortable" data-k="time">时间<span class="ar"></span></th>
+              <th>模型</th><th class="n sortable" data-k="prompt">输入<span class="ar"></span></th>
+              <th class="n sortable" data-k="completion">输出<span class="ar"></span></th>
+              <th class="n sortable" data-k="total">tokens<span class="ar"></span></th>
+              <th class="n sortable" data-k="credit">积分<span class="ar"></span></th>
+              <th class="n sortable" data-k="cache">缓存<span class="ar"></span></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="note mt12">积分由上游返回，四舍五入到 <b>0.01</b>，单条小请求会显示 0。<b>缓存命中率决定实际单价</b>：同尺寸请求命中 99% 约 0.10，未命中要 1.79。</div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="ct"><h3>最近模型清单</h3>
+        <div class="row">
+          <input class="inp" id="model-q" placeholder="搜索模型…" style="max-width:150px" />
+          <div class="seg" id="seg-model">
+            <button class="on" data-v="compact">紧凑</button><button data-v="detail">详细</button>
+          </div>
+          <button class="btn s" data-act="catalog_refresh" data-confirm="立即向上游拉取一次模型目录（含最新倍率），约 1~3 秒。">刷新模型</button>
+        </div></div>
+      <div class="scroll" style="max-height:300px">
+        <table id="t-models">
+          <thead><tr>
+            <th class="sortable" data-k="id">模型<span class="ar"></span></th>
+            <th class="n sortable" data-k="rate">倍率<span class="ar"></span></th>
+            <th class="n sortable" data-k="ctx">上下文<span class="ar"></span></th>
+            <th class="dcol">视觉</th><th class="dcol">工具</th><th class="dcol">推理</th>
+            <th class="dcol">厂商</th><th class="dcol">温度</th>
+            <th>推理档位</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 任务与福利 ============ -->
+  <section class="page" id="p-task">
+    <div class="top">
+      <div><h1>任务与福利</h1><p>后台调度器自动执行，也可手动触发</p></div>
+      <div class="tools">
+        <span class="pill ok"><span class="dot"></span>调度器已启用</span>
+        <span class="hint">下次执行 <b id="sched-next">—</b></span>
+        <button class="btn" data-act="scheduler_toggle" data-enabled="0" data-confirm="暂停后所有定时任务停止（不会自动签到、不会保活凭证），直到重新启用。确定暂停？">暂停调度</button>
+        <button class="btn p" data-act="scheduler_trigger" data-confirm="立即执行一轮全部定时任务（签到 / 活跃 / 猫猫 / 保活）。">立即执行一次</button>
+      </div>
+    </div>
+
+    <div class="g g3">
+      <div class="card"><div class="lbl">今日新增积分</div><div class="big" id="v-gain">—</div>
+        <div class="kv mt8"><span>签到</span><b>+100</b></div><div class="kv"><span>每日活跃</span><b>+30</b></div></div>
+      <div class="card"><div class="lbl">连续签到</div><div class="big" id="v-streak2">—</div>
+        <div class="kv mt8"><span>下次奖励</span><b>第 7 天翻倍 +200</b></div><div class="kv"><span>中断后果</span><b>从第 1 天重新计</b></div></div>
+      <div class="card"><div class="lbl">最近到期积分包</div><div class="big" id="v-expdays">—</div>
+        <div class="kv mt8"><span>裂变包剩余</span><b>97.89</b></div><div class="kv"><span>到期日</span><b>2026-11-04</b></div></div>
+    </div>
+
+    <div class="card mt">
+      <div class="ct"><h3>后台调度器</h3><span class="hint">网关进程内的后台线程 · 关窗口即暂停</span></div>
+      <div class="g g2">
+        <div>
+          <table>
+            <thead><tr><th>定时任务</th><th>执行时间</th><th>作用</th></tr></thead>
+            <tbody>
+              <tr><td>每日签到</td><td class="mono">09:00 / 21:00</td><td>所有国内版账号自动签到领积分</td></tr>
+              <tr><td>对话活跃上报</td><td class="mono">每日定时</td><td>上报轻量会话事件，点亮连登与热力墙</td></tr>
+              <tr><td>猫猫旅行</td><td class="mono">09:00 派 / 21:00 领</td><td>自动派出旅行并结算归来奖励</td></tr>
+              <tr><td>Token 保活</td><td class="mono">22:00</td><td>剩余寿命不足 2 小时自动刷新</td></tr>
+              <tr><td>夜猫子任务</td><td class="mono">01:00</td><td>夜猫专属日常与抽奖兑换</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div class="kv"><span>上次执行</span><b id="sched-last">—</b></div>
+          <div class="kv"><span>Token 剩余寿命</span><b class="tg g">29 天，暂不需刷新</b></div>
+          <div class="kv"><span>执行记录</span><b>保留最近 60 条</b></div>
+          <div class="kv"><span>时间基准</span><b>CST 24 小时制</b></div>
+          <div class="note mt12">所有动作都写进运行日志，标签为「调度器 / 任务」。<b>快过期的积分会被优先消耗</b>，不会浪费。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="g g2 mt">
+      <div class="card">
+        <div class="ct"><h3>成长任务</h3><button class="btn s" data-confirm="重新拉取一次任务状态。">刷新状态</button></div>
+        <div id="task-list"></div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>猫猫日常</h3><div class="row"><button class="btn s" data-confirm="派出猫猫去旅行？">派出旅行</button><button class="btn s" data-confirm="领取本次旅行带回的奖励？">领奖</button></div></div>
+        <div class="kv"><span>当前状态</span><b>旅行中 · 剩余 2 小时 14 分</b></div>
+        <div class="kv"><span>已带回纪念品</span><b>3 件（+50 积分）</b></div>
+        <div class="kv"><span>今日次数</span><b>1 / 3</b></div>
+        <div class="ct mt16"><h3>领取记录</h3></div>
+        <table>
+          <thead><tr><th>时间</th><th>来源</th><th class="n">积分</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">今日 00:12</td><td>每日签到</td><td class="n">+100</td></tr>
+            <tr><td class="mono">今日 08:40</td><td>每日活跃</td><td class="n">+30</td></tr>
+            <tr><td class="mono">昨日 00:09</td><td>每日签到</td><td class="n">+100</td></tr>
+            <tr><td class="mono">昨日 21:03</td><td>猫猫纪念品</td><td class="n">+50</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="ct"><h3>积分获取历史</h3><span class="hint">只读内存快照，不发上游请求</span></div>
+      <table>
+        <thead><tr><th>积分包</th><th>发放时间</th><th class="n">面额</th><th class="n">剩余</th><th>到期</th><th>状态</th></tr></thead>
+        <tbody id="t-grants"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 数据看板 ============ -->
+  <section class="page" id="p-dash">
+    <div class="top">
+      <div><h1>数据看板</h1><p>按时间口径查看 KPI、用量趋势与模型性能</p></div>
+      <div class="tools">
+        <div class="seg" id="seg-range">
+          <button class="on" data-r="today">今日</button><button data-r="week">本周</button>
+          <button data-r="month">本月</button><button data-r="all">全部</button><button data-r="custom">自定义</button>
+        </div>
+        <button class="btn s" data-confirm="重新聚合全部用量数据。">刷新</button>
+      </div>
+    </div>
+
+    <div class="g g4" id="kpi-row"></div>
+
+    <div class="card mt">
+      <div class="ct"><h3>剩余用量估算</h3><span class="hint" id="est-hint">—</span></div>
+      <div class="est"><div class="big" id="est-days">—</div><div class="sub" id="est-unit">天</div>
+        <div class="sub" id="est-msg" style="flex:1 1 240px">—</div></div>
+      <div class="kv mt8"><span>最近 7 天平均日耗</span><b id="est-perday">—</b></div>
+      <div class="kv"><span>当前余额</span><b id="est-remain">—</b></div>
+      <div class="note mt12">估算按「最近 7 天平均每天消耗」推。今天用得猛会把均值拉高，所以这个数偏保守；真实扣费以「最近请求」逐条为准。</div>
+    </div>
+
+    <div class="g g2 mt">
+      <div class="card">
+        <div class="ct"><h3>调用趋势（按小时）</h3><span class="hint">柱高 = tokens · 悬停看明细</span></div>
+        <div class="chartbox" id="chart"></div>
+        <div class="xax" id="chart-x"></div>
+        <div class="note mt12" id="chart-note">—</div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>账号用量透视</h3></div>
+        <table>
+          <thead><tr><th>账号</th><th class="n">请求</th><th class="n">tokens</th><th class="n">积分</th><th class="n">占比</th></tr></thead>
+          <tbody id="t-acct"></tbody>
+        </table>
+        <div class="ct mt16"><h3>模型性能</h3></div>
+        <table>
+          <thead><tr><th>模型</th><th class="n">请求</th><th class="n">tokens</th><th class="n">速度</th><th class="n">积分</th></tr></thead>
+          <tbody id="t-perf"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <div class="ct"><h3>定价与取价状态</h3><button class="btn s" data-act="pricing_refresh" data-confirm="立即向 OpenRouter 取一次价，可能耗时几十秒。">立即取价</button></div>
+      <div class="g g3">
+        <div><div class="lbl">当前策略</div><div class="mono">632d48edd5ae</div></div>
+        <div><div class="lbl">上次取价</div><div><b>16:40</b> · 42 个模型</div></div>
+        <div><div class="lbl">下次取价</div><div><b>21:40</b> · 每 5 小时</div></div>
+      </div>
+      <div class="kv mt8"><span>未定价模型</span><b class="tg g">0 个</b></div>
+      <div class="kv"><span>来源</span><b>OpenRouter 公价折算人民币，仅作参考；真实扣费看积分</b></div>
+      <div class="kv"><span>手动映射</span><b>可填「hub 模型 → OpenRouter id」运行期覆盖</b></div>
+    </div>
+
+    <div class="g g2 mt">
+      <div class="card">
+        <div class="ct"><h3>工作回溯</h3><span class="hint" id="hm-hint">近一年每日用量</span></div>
+        <div class="hmwrap"><div class="hm" id="hm"></div></div>
+        <div class="hmlg"><span>少</span><i style="background:rgba(128,128,128,.13)"></i>
+          <i style="background:var(--blue);opacity:.28"></i><i style="background:var(--blue);opacity:.48"></i>
+          <i style="background:var(--blue);opacity:.68"></i><i style="background:var(--blue);opacity:.9"></i><span>多</span>
+          <span style="margin-left:auto" id="hm-sum">—</span></div>
+        <div class="note mt12">格子颜色越深，那天用得越多。数据来自网关本地的请求流水，网关没跑的日子就是空白。</div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>积分扣减历史</h3><span class="hint">按积分包看扣了多少</span></div>
+        <div class="scroll" style="max-height:300px">
+          <table>
+            <thead><tr><th>积分包</th><th class="n">面额</th><th class="n">已扣</th><th style="width:110px">扣减比例</th><th class="n">剩余</th><th>到期</th></tr></thead>
+            <tbody id="t-deduct"></tbody>
+          </table>
+        </div>
+        <div class="note mt12">「已扣」= 这个包已经被花掉的部分。多个包并存时，<b>先到期的先扣</b>，所以即将过期的包扣减比例会跑在前面。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 智能体配置 ============ -->
+  <section class="page" id="p-agent">
+    <div class="top"><div><h1>智能体配置</h1><p>检测本机已装的 AI 客户端，一键把配置指向本网关；改前自动备份，可字节级还原</p></div></div>
+    <div class="g g2" id="cli-list"></div>
+    <div class="card mt">
+      <div class="ct"><h3>配置说明</h3></div>
+      <div class="note">写入前自动备份到 <span class="mono">accounts/agent-backups/&lt;客户端&gt;/</span>，每文件保留最新 10 份，<b>首次接入的原件永久保留</b>；多文件客户端两阶段写入，任一失败立即回退。还原是字节级写回原件，不是「猜着改回去」。</div>
+      <div class="note warnbox mt12"><b>注意</b>：一键配置只在<b>网关本机</b>且用 <span class="mono">127.0.0.1</span> 打开时可用。客户端在别的机器时改用 CLI：<span class="mono">python wb_agents.py apply --client codex --base-url http://网关IP:8788/v1 --key sk-...</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 运行日志 ============ -->
+  <section class="page" id="p-log">
+    <div class="top">
+      <div><h1>运行日志</h1><p>请求链路、上游调用与后台调度，最新在前</p></div>
+      <div class="tools">
+        <input class="inp" id="log-q" placeholder="搜索日志…" style="max-width:200px" />
+        <div class="seg" id="seg-log">
+          <button class="on" data-l="all">全部</button><button data-l="w">警告+</button><button data-l="e">仅错误</button>
+        </div>
+        <button class="btn s dgr" data-confirm="清空后无法恢复（导出过的除外）。确定清空全部日志？">清空</button>
+        <button class="btn s">导出</button>
+      </div>
+    </div>
+    <div class="card"><div class="log" id="log-box"></div></div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="page" id="p-set">
+    <div class="top"><div><h1>设置</h1><p>面板密码、API Key、计价与本地工具</p></div></div>
+    <div class="g g2">
+      <div class="card">
+        <div class="ct"><h3>面板与密钥</h3></div>
+        <div class="set"><div><h4>面板密码</h4><p>当前仍是默认值，建议修改</p></div>
+          <div class="row"><input class="inp" type="password" value="admin" /><button class="btn s p" data-confirm="修改后面板需要重新登录。">保存</button></div></div>
+        <div class="set"><div><h4>API Key 鉴权</h4><p>网关当前未开启（仅监听本机）</p></div><div class="sw" data-confirm="开启后所有 /v1 请求都要带 Bearer Key。"></div></div>
+        <div class="set"><div><h4>界面主题</h4><p>浅色 / 深色 / 跟随系统</p></div>
+          <div class="seg" id="seg-theme"><button class="on" data-t="light">浅色</button><button data-t="dark">深色</button><button data-t="auto">跟随</button></div></div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>计价与上游</h3></div>
+        <div class="set"><div><h4>价格估算</h4><p>按 OpenRouter 公价折算人民币，仅作参考</p></div><div class="sw on"></div></div>
+        <div class="set"><div><h4>本地网络工具</h4><p>接管 Codex 的 web_search 声明，本地代跑</p></div><div class="sw on" data-confirm="关闭后 Codex 的联网搜索会报 unsupported call。"></div></div>
+        <div class="set"><div><h4>每日任务模型</h4><p>签到与日常对话使用的模型</p></div><input class="inp" value="deepseek-v4.1-flash" /></div>
+        <div class="set"><div><h4>后台模型改写</h4><p>把客户端后台任务指向免费模型，避免偷扣积分</p></div>
+          <div class="row"><input class="inp" value="hy3（免费）" /><button class="btn s" data-confirm="保存后重启网关生效。">保存</button></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MCP / Skills / 提示词 / 会话 / 授权 / 用量 ============ -->
+  <section class="page" id="p-mcp">
+    <div class="top"><div><h1>MCP</h1><p>面板内置的本地网络工具与会话管理服务</p></div>
+      <div class="tools"><span class="pill ok">本地工具已开启</span><button class="btn">+ 添加服务</button></div></div>
+    <div class="g g2">
+      <div class="card"><div class="ct"><h3>本地网络工具</h3><span class="hint">接管 web_search / web_fetch</span></div>
+        <div class="kv"><span>搜索引擎</span><b>DuckDuckGo → Bing → Wikipedia → Stack Overflow → Google News</b></div>
+        <div class="kv"><span>单次预算</span><b>25 秒（WB_WEB_BUDGET）</b></div>
+        <div class="kv"><span>最小间隔</span><b>0.5 秒 · 缓存 600 秒</b></div>
+        <div class="kv"><span>代跑轮数</span><b>最多 3 轮</b></div></div>
+      <div class="card"><div class="ct"><h3>已配置服务</h3></div>
+        <div class="empty"><span class="ic">○</span>暂无外部 MCP 服务。网关自身不依赖外部 MCP，客户端（如 Codex）的 MCP 由客户端自己管理。</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-skill">
+    <div class="top"><div><h1>Skills</h1><p>网关可下发给客户端的技能包</p></div></div>
+    <div class="g g3">
+      <div class="card"><div class="ct"><h3>文档处理</h3><span class="tg g">内置</span></div><p class="sub fs13">读 docx / pdf / xlsx，抽取正文与表格。</p></div>
+      <div class="card"><div class="ct"><h3>联网检索</h3><span class="tg g">内置</span></div><p class="sub fs13">多引擎轮换搜索与页面抓取，结果带引用。</p></div>
+      <div class="card"><div class="ct"><h3>代码执行</h3><span class="tg o">可选</span></div><p class="sub fs13">沙箱内运行代码并回传结果。</p></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-prompt">
+    <div class="top"><div><h1>提示词</h1><p>注入到每次请求的系统提示与预设</p></div>
+      <div class="tools"><button class="btn">+ 新建预设</button></div></div>
+    <div class="card">
+      <div class="ct"><h3>默认系统提示</h3><span class="hint">上游要求必须有 system 消息</span></div>
+      <div class="mono" style="background:rgba(128,128,128,.1);padding:12px;border-radius:10px;line-height:1.8">You are a helpful assistant.</div>
+      <div class="note mt12">客户端没带 system 时用它兜底。Codex 自带很长的指令，通常用不到这里。</div>
+    </div>
+  </section>
+
+  <section class="page" id="p-conv">
+    <div class="top"><div><h1>会话</h1><p>按对话归集的用量，与看板右下角浮窗同源</p></div>
+      <div class="tools"><button class="btn s" data-confirm="重新扫描 Codex 会话文件并与网关流水对账。">刷新</button></div></div>
+    <div class="card">
+      <div class="ct"><h3>最近对话</h3><span class="hint" id="conv-hint">—</span></div>
+      <table>
+        <thead><tr><th>结束</th><th class="n">请求</th><th class="n">轮次</th><th class="n">tokens</th><th class="n">积分</th></tr></thead>
+        <tbody id="t-conv"></tbody>
+      </table>
+      <div class="note mt12">归集方式：网关流水 + Codex 会话文件按 token 数配对，Codex 没记的续写按对话时间区间吸收。<b>只读，不改任何一方代码。</b></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-auth">
+    <div class="top"><div><h1>授权中心</h1><p>账号凭证来源与授权状态</p></div></div>
+    <div class="g g2">
+      <div class="card"><div class="ct"><h3>当前账号凭证</h3></div>
+        <div class="kv"><span>来源</span><b>桌面客户端导入</b></div>
+        <div class="kv"><span>文件</span><b class="mono">accounts/0d184d35….json</b></div>
+        <div class="kv"><span>refreshToken</span><b class="tg g">有效</b></div>
+        <div class="kv"><span>到期</span><b>30 天后</b></div>
+        <div class="kv"><span>存储方式</span><b class="tg r">明文落盘</b></div>
+        <div class="note warnbox mt12"><b>该目录含长期访问权</b>：不要外传、不要放进同步盘与备份。不用时在此删除账号。</div></div>
+      <div class="card"><div class="ct"><h3>重新授权</h3></div>
+        <div class="row w"><button class="btn p" data-confirm="需要 WorkBuddy 客户端正在运行且已登录。">从桌面端导入</button><button class="btn" data-confirm="将打开浏览器走 OAuth 流程。">浏览器登录</button></div>
+        <p class="sub fs12 mt12">Windows 上要从客户端进程内存取解密密钥，只读、不写入。</p></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-usage">
+    <div class="top"><div><h1>用量统计</h1><p>每个账号 × 模型在当前 24 小时窗口的已用 / 预算 / 剩余</p></div></div>
+    <div class="card">
+      <div class="ct"><h3>账号 × 模型 明细</h3><span class="hint">按消耗积分排序，最多 12 行</span></div>
+      <table>
+        <thead><tr><th>账号</th><th>模型</th><th class="n">请求</th><th class="n">tokens</th><th class="n">积分</th></tr></thead>
+        <tbody id="t-usage"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- 底部浮动工具条 -->
+<div class="dock">
+  <button title="刷新全部" id="dock-refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 11-3-6.2"/><path d="M21 3v5h-5"/></svg></button>
+  <button title="切换主题" id="dock-theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
+  <button title="导出今日流水" id="dock-export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/></svg></button>
+  <button title="数据看板" id="dock-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+  <button title="设置" id="dock-set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+</div>
+
+<input type="file" id="file-in" accept=".json,application/json" style="display:none" />
+<div id="boot"><span class="sp"></span>正在从网关拉取实时数据…</div>
+<div id="offline"><b>离线预览</b><span>拉不到网关数据，显示的是示例值。网关没起？双击 start-gateway.bat</span></div>
+<div class="tip" id="tip"></div>
+<div class="mask" id="mask"><div class="dlg">
+  <h3 id="dlg-t"></h3><p id="dlg-p"></p>
+  <div class="row"><button class="btn" id="dlg-no">取消</button><button class="btn p" id="dlg-yes">确定</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   数据层：当前为示例值。
+   接进网关后只需替换 fetchData()，三个现成接口：
+     /accounts/credits → credits / checkin / grants / accounts
+     /sessions         → conversations
+     /v1/models        → models
+   渲染逻辑不用动。
+   ============================================================ */
+var SAMPLE = {
+  meta:{ realm:'cn', realmLabel:'国内版 cn', host:'127.0.0.1:8788', catalogSource:'remote' },
+  credits:{ remain:2525.81, used:800.19, size:3326 },
+  checkin:{ streak:17, daily:100, todayDone:true },
+  today:{ credit:14.95, requests:58, tokens:6988972, gain:130 },
+  expire:{ days:30, date:'2026-11-16' },
+  accounts:[
+    { name:'六只羊🐑', realm:'国内版', domain:'copilot.tencent.com', source:'桌面端导入',
+      status:'online', daysLeft:30, credits:2525.81, weight:1, enabled:true }
+  ],
+  hourly:[
+    {h:0,t:0,c:0},{h:1,t:0,c:0},{h:2,t:0,c:0},{h:3,t:0,c:0},{h:4,t:0,c:0},{h:5,t:0,c:0},
+    {h:6,t:0,c:0},{h:7,t:0,c:0},{h:8,t:0,c:0},{h:9,t:0,c:0},{h:10,t:0,c:0},{h:11,t:0,c:0},
+    {h:12,t:0,c:0},{h:13,t:0,c:0},{h:14,t:0,c:0},{h:15,t:0,c:0},
+    {h:16,t:5301234,c:11.09},{h:17,t:1688738,c:3.86},{h:18,t:0,c:0},{h:19,t:0,c:0},
+    {h:20,t:0,c:0},{h:21,t:0,c:0},{h:22,t:0,c:0},{h:23,t:0,c:0}
+  ],
+  recent:[
+    {time:'17:31:58',model:'deepseek-v4.1-flash',prompt:242262,completion:1263,total:243525,credit:0.14,cache:99.9},
+    {time:'17:31:49',model:'deepseek-v4.1-flash',prompt:241788,completion:459,total:242247,credit:0.10,cache:99.7},
+    {time:'17:22:36',model:'deepseek-v4.1-flash',prompt:146649,completion:1026,total:147675,credit:0.10,cache:99.9},
+    {time:'17:22:28',model:'deepseek-v4.1-flash',prompt:145392,completion:1189,total:146581,credit:0.15,cache:98.2},
+    {time:'17:22:20',model:'deepseek-v4.1-flash',prompt:141900,completion:831,total:142731,credit:0.09,cache:99.9},
+    {time:'16:50:44',model:'deepseek-v4.1-flash',prompt:238595,completion:8755,total:247350,credit:3.91,cache:0},
+    {time:'16:50:12',model:'deepseek-v4.1-flash',prompt:122586,completion:635,total:123221,credit:1.79,cache:0}
+  ],
+  models:[
+    {id:'hy4-preview',rate:0.29,ctx:960000,levels:['high'],vision:1,tools:1,reason:1,vendor:'e',temp:'1',desc:'混元新一代预览，代码与日常通用'},
+    {id:'hy3',rate:0,ctx:192000,levels:['low','high'],vision:1,tools:1,reason:1,vendor:'e',temp:'1',desc:'免费档，轻量任务够用'},
+    {id:'deepseek-v4.1-flash',rate:0.11,ctx:1000000,levels:['low','high','max'],vision:1,tools:1,reason:1,vendor:'f',temp:'1',desc:'DeepSeek 旗舰，1M 上下文，原生多模态，强制推理'},
+    {id:'glm-5.3',rate:0.79,ctx:1000000,levels:['low','high','max'],vision:1,tools:1,reason:1,vendor:'z',temp:'1',desc:'智谱主力，长文档与工具调用稳'},
+    {id:'glm-5.3-flash',rate:0.06,ctx:1000000,levels:['low','high','max'],vision:0,tools:1,reason:1,vendor:'z',temp:'1',desc:'上游宣告多模态但读图通道未接入，实际按纯文本'},
+    {id:'glm-5.2',rate:0.79,ctx:1000000,levels:['high','xhigh'],vision:1,tools:1,reason:1,vendor:'z',temp:'1',desc:'上一代主力，兼容性好'},
+    {id:'glm-5.1',rate:0.79,ctx:200000,levels:[],vision:1,tools:1,reason:0,vendor:'z',temp:'1',desc:'GLM-5.1，非推理模型'},
+    {id:'glm-5v-turbo',rate:0.71,ctx:200000,levels:[],vision:1,tools:1,reason:0,vendor:'z',temp:'1',desc:'视觉加速版，读图快'},
+    {id:'minimax-m3',rate:0.25,ctx:512000,levels:[],vision:0,tools:1,reason:0,vendor:'m',temp:'1',desc:'MiniMax M3，中文对话自然'},
+    {id:'kimi-k3-1',rate:1.62,ctx:1000000,levels:['low','high','xhigh'],vision:1,tools:1,reason:1,vendor:'k',temp:'1',desc:'Kimi K3，长上下文阅读强，单价最高'},
+    {id:'kimi-k2.8-preview',rate:0.77,ctx:1000000,levels:['low','high','max'],vision:1,tools:1,reason:1,vendor:'k',temp:'1',desc:'K2.8 预览，性价比优于 K3'},
+    {id:'kimi-k2.7',rate:0.57,ctx:256000,levels:[],vision:1,tools:1,reason:0,vendor:'k',temp:'1',desc:'K2.7，中短上下文'},
+    {id:'kimi-k2.6',rate:0.52,ctx:256000,levels:[],vision:1,tools:1,reason:0,vendor:'k',temp:'1',desc:'K2.6，最便宜的一档 Kimi'},
+    {id:'deepseek-v4-pro',rate:0.51,ctx:1000000,levels:['high','xhigh'],vision:1,tools:1,reason:1,vendor:'d',temp:'1',desc:'DeepSeek V4 Pro，复杂推理更强'},
+    {id:'step-5-preview',rate:0,ctx:1000000,levels:['low','medium','high'],vision:0,tools:1,reason:1,vendor:'s',temp:'1',desc:'阶跃星辰预览，免费'},
+    {id:'space-bunny',rate:0.08,ctx:1000000,levels:['low','medium','high','xhigh','max'],vision:1,tools:1,reason:1,vendor:'x',temp:'1',desc:'低价位全能档，倍率仅 0.08'}
+  ],
+  accountsTbl:[
+    {uid:'0d184d35-7c2e-4f91-b8a3-9e6d1c5f2a70', nick:'六只羊🐑', note:'', realm:'cn',
+     source:'desktop-app', enabled:true, today:['Buddy 加油站·已领','成长计划·已签到'],
+     exit:'直连', weight:1, remain:2525.81, size:3326, expIn:30, expEnd:'2026-11-16',
+     req:67, tok:'6.99M', cache:'6.28M', product:'workbuddy'}
+  ],
+  activity:[
+    {at:'今日 00:12', acct:'六只羊🐑', realm:'国内版', task:'国内版签到', src:'调度器', ok:true, note:'+100 积分 · 连续第 17 天'},
+    {at:'今日 09:00', acct:'六只羊🐑', realm:'国内版', task:'Buddy 加油站', src:'调度器', ok:true, note:'+30 积分 · 旅行奖励已结算'},
+    {at:'昨日 21:00', acct:'六只羊🐑', realm:'国内版', task:'国内版签到', src:'调度器', ok:true, note:'+100 积分'},
+    {at:'昨日 09:03', acct:'六只羊🐑', realm:'国内版', task:'Token 保活', src:'调度器', ok:true, note:'剩余 29 天，无需刷新'},
+    {at:'10-15 21:00', acct:'六只羊🐑', realm:'国内版', task:'国内版签到', src:'调度器', ok:true, note:'+100 积分 · 连签 7 天奖励 +1000'},
+    {at:'10-14 21:00', acct:'六只羊🐑', realm:'国内版', task:'国内版签到', src:'手动', ok:true, note:'+100 积分'},
+    {at:'10-13 09:00', acct:'六只羊🐑', realm:'国内版', task:'Buddy 加油站', src:'调度器', ok:false, note:'网络超时，已自动重试成功'}
+  ],
+  scheduler:{ enabled:true, next:'今日 21:00', last:'今日 09:00 · 签到成功 +100' },
+  grants:[
+    {name:'CodeBuddy个人版裂变包',at:'2026-10-11',size:300,left:97.89,exp:'2026-11-04',st:'使用中'},
+    {name:'每日签到奖励',at:'今日 00:12',size:100,left:100,exp:'长期',st:'可用'},
+    {name:'连签第 7 天奖励',at:'2026-10-15',size:1000,left:0,exp:'已用完',st:'已耗尽'}
+  ],
+  tasks:[
+    {n:'每日签到',d:'每天一次，连签有额外奖励',done:true},
+    {n:'每日活跃对话',d:'与任意模型完成一轮对话',done:true},
+    {n:'探索新模型',d:'使用一个本周没用过的模型',done:false},
+    {n:'分享邀请',d:'邀请好友注册并激活',done:false}
+  ],
+  clients:[
+    {n:'Codex CLI / 桌面版',ab:'CX',color:'#10a37f',desc:'已配置 · base_url http://127.0.0.1:8788/v1 · wire_api responses',tag:'使用中',tagCls:'g',action:'一键还原',confirm:'会把该客户端配置写回首次接入前的原件，之后需要重新配置。',primary:false},
+    {n:'Claude Code',ab:'CC',color:'#d97757',desc:'未配置 · 将指向 ANTHROPIC_BASE_URL',tag:'未接入',tagCls:'',action:'一键配置',confirm:'将把该客户端配置指向本网关，原文件会自动备份。',primary:true},
+    {n:'DeepSeek Harness',ab:'DS',color:'#5b6cff',desc:'未配置 · 将写入 ~/.dsh/settings.yaml',tag:'未接入',tagCls:'',action:'一键配置',confirm:'将把该客户端配置指向本网关，原文件会自动备份。',primary:false},
+    {n:'ZCode / Crush / OpenCode',ab:'ZC',color:'#8e8e93',desc:'未检测到安装',tag:'未安装',tagCls:'',action:'一键配置',confirm:'',primary:false,disabled:true}
+  ],
+  conversations:[
+    {when:'今天 17:31',requests:58,turns:5,tokens:6988972,credit:14.95}
+  ],
+  logs:[
+    {t:'17:31:58',l:'i',m:'chat done: model=deepseek-v4.1-flash acct=0d184d35 3870ms tokens=131787 (in=131604 out=183) 120.39t/s'},
+    {t:'17:31:49',l:'i',m:'responses: model=deepseek-v4.1-flash stream=True msgs=158 effort=high tools=141/18'},
+    {t:'17:22:36',l:'i',m:'chat done: model=deepseek-v4.1-flash acct=0d184d35 42314ms tokens=247350 (in=238595 out=8755)'},
+    {t:'17:22:28',l:'w',m:'webtools: search cache hit for 北京时间 现在几点 在线时钟'},
+    {t:'17:22:14',l:'i',m:'web tool web_search -> 1083 chars, 5 citeable source(s)'},
+    {t:'17:22:05',l:'i',m:'webtools: search current time in Beijing China now served by bing (376 ms, 5 results)'},
+    {t:'16:50:45',l:'i',m:'alias: background model gpt-5.6-terra -> deepseek-v4.1-flash'},
+    {t:'16:50:44',l:'i',m:'chat done: model=deepseek-v4.1-flash acct=0d184d35 42314ms tokens=247350 (in=238595 out=8755)'},
+    {t:'16:50:12',l:'i',m:'responses: model=deepseek-v4.1-flash stream=False msgs=152 tools=141/18'},
+    {t:'16:40:39',l:'i',m:'catalog refresh: cn updated from the product-config endpoint (16 models)'},
+    {t:'16:23:50',l:'w',m:'panel: password is still the default admin - change it in the panel'},
+    {t:'16:23:50',l:'i',m:'listening : http://127.0.0.1:8788/v1  (api key: off)'}
+  ],
+  estimate:{ days:1178.7, perDay:2.14, msg:'按最近 7 天平均每天 2.14 积分算，还能用约 1179 天' },
+  byAcct:[
+    {name:'六只羊🐑',requests:67,tokens:6990408,credit:15.0,cachePct:90.2}
+  ],
+  byPair:[
+    {acct:'六只羊🐑',model:'deepseek-v4.1-flash',requests:67,tokens:6990408,credit:15.0}
+  ],
+  perf:[
+    {model:'deepseek-v4.1-flash',requests:67,tokens:6990408,credit:15.0,tps:191,avgMs:8400}
+  ],
+  deductions:[
+    {name:'CodeBuddy个人体验版',size:500,used:500,remain:0,pct:100,exp:'2034-08-18',st:'used_up'},
+    {name:'CodeBuddy个人版国内运营裂变包',size:300,used:202.11,remain:97.89,pct:67.4,exp:'2026-11-04',st:'active'},
+    {name:'每日签到奖励',size:100,used:0,remain:100,pct:0,exp:'长期',st:'available'}
+  ],
+  heatmap:[]
+};
+
+/* 实时数据。SAMPLE 只在拉不到网关时兜底（比如直接双击打开这个文件）。 */
+var DATA = {};
+var OFFLINE = false;
+
+function fetchData(){
+  return fetch('/wb-panel/data', {cache:'no-store'}).then(function(r){ return r.json(); });
+}
+
+function boot(){
+  var box=$('boot');
+  fetchData().then(function(d){
+    if(d && d.ok){ DATA = Object.assign({}, SAMPLE, d); OFFLINE = false; }
+    else { DATA = JSON.parse(JSON.stringify(SAMPLE)); OFFLINE = true; }
+    renderAll();
+    box.classList.add('off');
+    $('offline').classList.toggle('on', OFFLINE);
+    if(!OFFLINE) setTimeout(function(){ fetchData().then(function(d2){
+      if(d2 && d2.ok && d2.generated_at !== DATA.generated_at){ DATA = Object.assign({}, SAMPLE, d2); renderAll(); }
+    }).catch(function(){}); }, 8000);
+  }).catch(function(){
+    DATA = JSON.parse(JSON.stringify(SAMPLE)); OFFLINE = true;
+    renderAll();
+    box.classList.add('off');
+    $('offline').classList.add('on');
+  });
+}
+
+/* ============ 工具函数 ============ */
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function cn(n){                                  // 中文大数字
+  if(n>=1e8) return (n/1e8).toFixed(2)+' 亿';
+  if(n>=1e4) return (n/1e4).toFixed(n>=1e6?0:1)+' 万';
+  return n.toLocaleString();
+}
+function cr(v){ if(!v) return '0'; return (Math.round(v*100)/100).toString(); }
+function rate(v){ return v===0 ? 'x0.00' : 'x'+String(v); }
+
+/* ============ 渲染 ============ */
+var sortState={recent:{k:'time',d:-1},models:{k:'rate',d:1}};
+
+function renderTop(){
+  var c=DATA.credits;
+  $('v-remain').innerHTML=c.remain.toFixed(2)+'<small>积分</small>';
+  $('v-size').textContent=c.size.toLocaleString();
+  $('v-used').textContent=c.used.toLocaleString();
+  var pct=c.size?Math.round(c.used/c.size*100):0;
+  $('v-pct').textContent=pct+'%';
+  var bar=$('v-bar'); bar.style.width=pct+'%';
+  bar.parentNode.className='bar mt12'+(pct>85?' o':'');
+  $('v-expire').innerHTML='凭证 <b>'+DATA.expire.days+' 天</b>后到期（'+DATA.expire.date+'）';
+
+  $('v-today').innerHTML=DATA.today.credit.toFixed(2)+'<small>积分</small>';
+  $('v-treq').textContent=DATA.today.requests+' 次';
+  $('v-ttok').textContent=cn(DATA.today.tokens);
+
+  $('v-streak').innerHTML=DATA.checkin.streak+'<small>天</small>';
+  $('v-streak2').innerHTML=DATA.checkin.streak+'<small>天</small>';
+  $('v-checkin').textContent=DATA.checkin.todayDone?'已签到':'未签到';
+  $('v-daily').textContent='+'+DATA.checkin.daily;
+  $('v-gain').innerHTML='+'+DATA.today.gain;
+  $('v-expdays').innerHTML='17<small>天后</small>';
+
+  $('rail-credits').textContent='余额 '+c.remain.toFixed(2);
+  $('rail-host').textContent=DATA.meta.host;
+  $('v-realm').textContent=DATA.meta.realmLabel;
+  $('v-mcount').textContent=DATA.models.length+' 个 · 来自上游 API';
+  $('cat-src').textContent='catalog: '+DATA.meta.catalogSource;
+  $('sched-next').textContent=DATA.scheduler.next;
+  $('sched-last').textContent=DATA.scheduler.last;
+  $('recent-hint').textContent='共 '+DATA.recent.length+' 条';
+  $('acc-hint').textContent=DATA.accounts.length+' 个账号';
+  $('conv-hint').textContent=DATA.conversations.length+' 次对话';
+}
+
+function renderAccounts(){
+  if(!DATA.accounts.length){
+    $('acc-cards').innerHTML='<div class="empty" style="grid-column:1/-1"><span class="ic">○</span>还没有账号。<br>点右上角「从桌面端导入」或「添加账号」。</div>';
+    return;
+  }
+  var h='';
+  for(var i=0;i<DATA.accounts.length;i++){
+    var a=DATA.accounts[i];
+    var pct=a.daysLeft>=30?100:Math.max(4,Math.round(a.daysLeft/30*100));
+    var soon=a.daysLeft<7;
+    h+='<div class="hc">'
+      +'<div class="hd"><div class="av">'+esc(a.name.slice(0,1))+'</div><b>'+esc(a.name)+'</b>'
+      +'<span class="tg '+(a.status==='online'?'g':'r')+'">'+(a.status==='online'?'在线':'异常')+'</span></div>'
+      +'<div class="m">'+esc(a.realm)+' · '+esc(a.source)+' · 权重 '+a.weight+'</div>'
+      +'<div class="m mono">'+esc(a.domain)+'</div>'
+      +'<div class="row b mt8 fs12 sub"><span>剩余 '+a.daysLeft+' 天</span><span><b class="v">'+a.credits.toFixed(2)+'</b> 积分</span></div>'
+      +'<div class="bar'+(soon?' o':'')+'"><i style="width:'+pct+'%"></i></div>'
+      +'</div>';
+  }
+  $('acc-cards').innerHTML=h;
+}
+
+
+/* ============ 账号管理表 ============ */
+var ID_CYCLE=['workbuddy','vscode','cli'], ID_NAME={workbuddy:'WB',vscode:'VSC',cli:'CLI'};
+function renderAccountTable(){
+  DATA.accountsTbl = DATA.accountsTbl || [];
+  var rows=DATA.accountsTbl, h='';
+  if(!rows.length){
+    $('t-acc-body').innerHTML='<tr><td colspan="11" class="empty"><span class="ic">○</span>还没有账号。点上方「添加」或「扫描桌面客户端」。</td></tr>';
+    return;
+  }
+  for(var i=0;i<rows.length;i++){
+    var a=rows[i];
+    var soon=a.expIn<=7;
+    h+='<tr>'
+      +'<td class="c"><span class="tg '+(a.realm==='cn'?'b':'')+'">'+(a.realm==='cn'?'国内版':'国际版')+'</span></td>'
+      +'<td><span class="acct-name" title="'+esc(a.nick)+'">'+esc(a.nick)+'</span>'
+      +'<span class="note-chip" onclick="editNote(this)" data-uid="'+esc(a.uid)+'" data-note="'+esc(a.note||'')+'">'+(a.note?esc(a.note):'+ 备注')+'</span>'
+      +'<div class="acct-meta mono">'+esc(a.source)+'：'+esc(a.uid.slice(0,5))+'… · 剩 '+a.expIn+' 天</div></td>'
+      +'<td class="c"><span class="tg '+(a.enabled?'g':'r')+'">'+(a.enabled?'可用':'已停用')+'</span></td>'
+      +'<td class="c"><span class="tags">'+a.today.map(function(t){return '<span class="tg g">'+esc(t)+'</span>';}).join('')+'</span></td>'
+      +'<td class="c"><span class="fs12 sub">'+esc(a.exit)+'</span></td>'
+      +'<td class="c"><select class="sel" style="padding:2px 6px;font-size:12px" data-uid="'+esc(a.uid)+'" onchange="setWeight(this)">'
+      +[1,2,3,4,5].map(function(w){ return '<option value="'+w+'"'+(a.weight===w?' selected':'')+'>'+w+'</option>'; }).join('')
+      +'</select></td>'
+      +'<td><div class="row b"><b class="v">'+a.remain.toFixed(2)+'</b><span class="fs12 sub">/ '+a.size.toFixed(0)+'</span></div>'
+      +'<div class="fs11 sub'+(soon?' warn':'')+'">'+a.expEnd+' 到期'+(soon?' · 即将过期':'')+'</div></td>'
+      +'<td class="n v">'+a.req+'</td>'
+      +'<td class="n v">'+esc(a.tok)+'</td>'
+      +'<td class="n v">'+esc(a.cache)+'</td>'
+      +'<td class="c"><div class="acct-ops">'
+      +'<div class="acts">'
+      +'<button class="btn xs'+(a.enabled?'':' p')+'" data-act="set_enabled" data-uid="'+esc(a.uid)+'" data-enabled="'+(a.enabled?'0':'1')+'" data-confirm="'+(a.enabled?'停用后该账号不再接收请求，Codex 的调用会落到其它账号或直接失败。确认停用？':'重新启用该账号，恢复接单。')+'">'+(a.enabled?'停用':'启用')+'</button>'
+      +'<button class="btn xs" data-act="test_all" data-uid="'+esc(a.uid)+'" data-confirm="对该账号真发一条最小请求，并同时测本机到上游的连通性（会消耗少量积分）。">测试</button>'
+      +'<button class="btn xs" data-act="refresh_tokens" data-uid="'+esc(a.uid)+'" data-confirm="刷新该账号的上游访问凭证。">刷新凭证</button>'
+      +'<button class="btn xs" data-act="sync_profile" data-uid="'+esc(a.uid)+'" data-confirm="从 Web 控制台同步最新昵称（改名后免重登）。">同步昵称</button>'
+      +'</div>'
+      +'<span class="fs11 sub">出站身份</span>'
+      +'<span class="id-btn-group">'
+      +['workbuddy','vscode','cli'].map(function(p){
+        return '<button class="id-btn'+(a.product===p?' on':'')+'" data-id="'+p+'"'
+          +' data-act="set_product" data-uid="'+esc(a.uid)+'" data-product="'+p+'"'
+          +' data-confirm="把该账号的出站身份切到 '+ID_NAME[p]+'（WB=桌面客户端 / VSC=VSCode 插件 / CLI=命令行）。三者出站指纹与配额通道不同，切完建议跑一次「测试」。">'+ID_NAME[p]+'</button>';
+      }).join('')
+      +'</span>'
+      +'<button class="btn xs" onclick="doExport(\''+esc(a.uid)+'\')">导出</button>'
+      +'<button class="btn xs dgr" data-act="delete" data-uid="'+esc(a.uid)+'" data-title="⚠️ 删除账号" data-confirm="即将删除账号「'+esc(a.nick)+'」。只删网关里的记录（含该账号的凭据文件），不影响 WorkBuddy 账号本身，重新导入即可恢复。此操作不可撤销，确认删除？">删除</button>'
+      +'</div></td></tr>';
+  }
+  $('t-acc-body').innerHTML=h;
+  $('acc-tbl-hint').textContent='国内版共 '+rows.length+' 个 · 启用 '+rows.filter(function(x){return x.enabled;}).length+' 个';
+}
+
+function renderActivity(){
+  var rows=DATA.activity, h='';
+  if(!rows.length){
+    $('t-act-body').innerHTML='<tr><td colspan="7" class="empty"><span class="ic">○</span>所选条件下没有记录。</td></tr>';
+    return;
+  }
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    h+='<tr><td class="mono fs12">'+esc(r.at)+'</td><td>'+esc(r.acct)+'</td>'
+      +'<td class="c"><span class="tg '+(r.realm==='国内版'?'b':'')+'">'+esc(r.realm)+'</span></td>'
+      +'<td>'+esc(r.task)+'</td>'
+      +'<td class="c fs12 sub">'+esc(r.src)+'</td>'
+      +'<td class="c"><span class="tg '+(r.ok?'g':'r')+'">'+(r.ok?'成功':'失败')+'</span></td>'
+      +'<td class="fs12 sub">'+esc(r.note)+'</td></tr>';
+  }
+  $('t-act-body').innerHTML=h;
+}
+
+/* 出站身份按钮组：点谁切谁 */
+/* 出站身份的视觉切换交给确认弹窗之后的重新渲染，这里只做「点下去先反馈」 */
+document.addEventListener('click',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('.id-btn'):null;
+  if(!b) return;
+  var grp=b.parentNode;
+  grp.querySelectorAll('.id-btn').forEach(function(x){x.classList.remove('on')});
+  b.classList.add('on');
+});
+
+/* 一键切换所有出站身份：WB → VSC → CLI 循环 */
+/* 一键切换所有出站身份：按钮文字跟着目标走，点确认才真切 */
+(function(){
+  var btn=$('btnCycleId');
+  if(!btn) return;
+  var cur=(DATA.accountsTbl&&DATA.accountsTbl[0]&&DATA.accountsTbl[0].product)||'workbuddy';
+  var idx=Math.max(0, ID_CYCLE.indexOf(cur));
+  function paint(){
+    var p=ID_CYCLE[(idx+1)%3];
+    btn.textContent='一键切换所有出站身份：'+ID_NAME[p];
+    btn.setAttribute('data-product', p);
+    btn.setAttribute('data-confirm','把全部账号（含另一个版本）的出站身份切到 '+ID_NAME[p]+'。三种身份对应不同的出站指纹与配额通道，切完建议跑一次「一键测试」。');
+  }
+  paint();
+})();
+
+
+
+/* ============ 写操作：统一走 /wb-panel/action ============ */
+function act(name, params){
+  return fetch('/wb-panel/action',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({action:name, params:params||{}})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d || !d.ok) throw new Error((d && d.error) || '网关拒绝了这次操作');
+    return d.result;
+  });
+}
+
+/* 结果摘要：把各接口五花八门的返回压成一句话 */
+function actSummary(name, r){
+  if(!r) return '完成';
+  if(typeof r === 'string') return r;
+  if(name==='refresh_credits'){
+    var n=(r.results||[]).filter(function(x){return x.ok;}).length;
+    return '已刷新 '+(n||(r.results||[]).length)+' 个账号的积分';
+  }
+  if(name==='refresh_tokens'){
+    var m=(r.results||[]).filter(function(x){return x.ok;}).length;
+    return '已刷新 '+m+' 个账号的凭证';
+  }
+  if(name==='test_all'){
+    if(r.rows){ var ok=r.rows.filter(function(x){return x.ok;}).length; return ok+'/'+r.rows.length+' 个账号通过'; }
+    return r.ok ? '测试通过' : ('测试失败：'+(r.error||''));
+  }
+  if(name==='set_all') return r.enabled!==false ? '已全部启用' : '已全部停用';
+  if(name==='delete') return r.deleted ? '账号已删除' : '账号不存在或已删除';
+  if(name==='import') return '导入完成';
+  if(name==='export') return '已导出';
+  if(name==='assign_proxy') return (r.assigned!==undefined) ? ('已分配 '+r.assigned+' 个账号') : '完成';
+  if(name==='product_all'||name==='set_product') return '出站身份已切换';
+  if(name==='scheduler_trigger') return '已触发一轮调度';
+  if(name==='scheduler_toggle') return r.enabled===false ? '调度器已暂停' : '调度器已启用';
+  if(name==='catalog_refresh') return '模型目录已刷新';
+  if(name==='agents_apply') return '客户端配置已写入（原文件已备份）';
+  if(name==='agents_restore') return '已还原到接入前的原件';
+  if(name==='checkin') return '签到请求已发送';
+  if(name==='sync_profile') return '昵称已同步';
+  if(r.accounts) return '完成（当前 '+r.accounts.length+' 个账号）';
+  return '完成';
+}
+
+function busy(on, text){
+  var b=$('boot');
+  if(on){ b.innerHTML='<span class="sp"></span>'+(text||'正在执行…'); b.classList.remove('off'); }
+  else { b.classList.add('off'); }
+}
+
+/* 执行一个动作：提示 → 调用 → toast → 重新拉数据 */
+function runAction(name, params, el, okMsg){
+  if(el && el.disabled) return;
+  if(el) el.disabled = true;
+  busy(true, '正在执行…');
+  return act(name, params).then(function(r){
+    busy(false);
+    toast((okMsg||actSummary(name, r)));
+    return refreshData();
+  }).catch(function(e){
+    busy(false);
+    toast('失败：'+e.message, 'bad');
+  }).then(function(){
+    if(el) el.disabled = false;
+  });
+}
+
+/* 只刷数据，不重渲染整个骨架 */
+function refreshData(){
+  return fetchData().then(function(d){
+    if(d && d.ok){ DATA = Object.assign({}, SAMPLE, d); OFFLINE=false; renderAll(); }
+  }).catch(function(){});
+}
+
+/* 导出：拿 JSON 直接落盘 */
+function doExport(uid){
+  busy(true,'正在打包…');
+  act('export', uid?{uid:uid}:{}).then(function(r){
+    busy(false);
+    var blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='wb-accounts-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
+    toast('已导出（含凭据，别外传）');
+  }).catch(function(e){ busy(false); toast('导出失败：'+e.message,'bad'); });
+}
+
+/* 导入：选文件 → 读 JSON → 提交 */
+function doImport(){
+  var inp=$('file-in');
+  inp.value='';
+  inp.click();
+}
+document.addEventListener('DOMContentLoaded',function(){});
+function bindImport(){
+  var inp=$('file-in');
+  if(!inp) return;
+  inp.addEventListener('change',function(){
+    var f=inp.files && inp.files[0];
+    if(!f) return;
+    var fr=new FileReader();
+    fr.onload=function(){
+      var doc;
+      try{ doc=JSON.parse(fr.result); }
+      catch(e){ return toast('不是合法 JSON：'+e.message,'bad'); }
+      confirmDlg('确认导入','将从「'+f.name+'」导入账号，uid 重复的会跳过。',function(){
+        runAction('import',{data:doc},null,null);
+      });
+    };
+    fr.readAsText(f);
+  });
+}
+
+/* 权重：改了就提交（上游按权重决定谁先接单，>1 表示优先） */
+function setWeight(sel){
+  var uid=sel.getAttribute('data-uid'), w=Number(sel.value);
+  runAction('set_weight', {uid:uid, weight:w}, null, '权重已设为 '+w);
+}
+
+/* 备注：prompt 输入，留空即清除 */
+function editNote(el){
+  var uid=el.getAttribute('data-uid');
+  var cur=el.getAttribute('data-note')||'';
+  var next=prompt('账号备注（留空清除；可用来标记「批量」/「自用」）:', cur);
+  if(next===null) return;
+  runAction('set_note', {uid:uid, note:next}, null, next.trim()?'备注已保存':'备注已清除');
+}
+
+/* ============ 剩余用量估算 ============ */
+function renderEstimate(){
+  var e=DATA.estimate||{};
+  if(e.days==null||e.days===undefined){
+    $('est-days').textContent='—'; $('est-unit').textContent='';
+    $('est-msg').textContent=e.msg||'数据不足，估算不了';
+    $('est-perday').textContent='—'; $('est-remain').textContent=(DATA.credits||{}).remain?(DATA.credits.remain.toFixed(2)+' 积分'):'—';
+    $('est-hint').textContent='按最近 7 天推算';
+    return;
+  }
+  var d=e.days, txt, unit;
+  if(d>=365){ txt=(d/365).toFixed(1); unit='年'; }
+  else if(d>=30){ txt=Math.round(d); unit='天'; }
+  else { txt=d.toFixed(1); unit='天'; }
+  $('est-days').textContent=txt;
+  $('est-unit').textContent=unit;
+  $('est-msg').textContent=e.msg||'';
+  $('est-perday').textContent=(e.perDay||0).toFixed(2)+' 积分';
+  $('est-remain').textContent=(DATA.credits||{}).remain?(DATA.credits.remain.toFixed(2)+' 积分'):'—';
+  $('est-hint').textContent='按最近 7 天平均日耗推算';
+}
+
+/* ============ 工作回溯（近一年热力图）============ */
+function renderHeatmap(){
+  var hs=DATA.heatmap||[], map={}, i;
+  for(i=0;i<hs.length;i++) map[hs[i].d]=hs[i];
+  var box=$('hm');
+  if(!hs.length){
+    box.innerHTML=''; $('hm-sum').textContent='还没有用量记录'; $('hm-hint').textContent='近一年每日用量';
+    return;
+  }
+  var max=0, sum=0;
+  for(i=0;i<hs.length;i++){ if(hs[i].t>max) max=hs[i].t; sum+=hs[i].c; }
+  // 从 364 天前开始，回退到周日，按周成列（GitHub 那样）
+  var end=new Date(); end.setHours(0,0,0,0);
+  var start=new Date(end.getTime()-364*86400000);
+  start.setDate(start.getDate()-start.getDay());
+  var h='', days=0;
+  for(var d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+    var key=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+    var x=map[key];
+    if(x) days++;
+    var lv=(x&&x.t>0)?Math.max(1,Math.ceil(x.t/max*4)):0;
+    var cls=lv===0?'z':('o'+lv);
+    var tip=x?(''+key+'　'+cn(x.t)+' tokens　'+cr(x.c)+' 积分'):(''+key+'　无记录');
+    h+='<i class="'+cls+'" data-tip="'+tip+'"></i>';
+  }
+  box.innerHTML=h;
+  $('hm-sum').textContent=days+' 天有记录 · 共 '+cr(sum)+' 积分';
+  $('hm-hint').textContent='近一年每日用量 · 悬停看明细';
+}
+
+/* ============ 积分扣减历史 ============ */
+function renderDeductions(){
+  var ds=DATA.deductions||[];
+  if(!ds.length){
+    $('t-deduct').innerHTML='<tr><td colspan="6" class="empty"><span class="ic">○</span>还没有积分包数据。点「一键刷新积分」后就有了。</td></tr>';
+    return;
+  }
+  var CN={used_up:'已用完',active:'扣减中',available:'未动用',expired:'已过期'};
+  var h='';
+  for(var i=0;i<ds.length;i++){
+    var x=ds[i];
+    h+='<tr><td>'+esc(x.name)+'</td><td class="n">'+x.size.toFixed(0)+'</td>'
+      +'<td class="n">'+x.used.toFixed(2)+'</td>'
+      +'<td><div class="bar" style="height:6px"><i style="width:'+x.pct+'%"></i></div>'
+      +'<div class="fs11 sub" style="margin-top:3px">'+x.pct.toFixed(0)+'% · '+(CN[x.st]||x.st)+'</div></td>'
+      +'<td class="n">'+x.remain.toFixed(2)+'</td>'
+      +'<td class="mono fs12">'+esc(x.exp)+'</td></tr>';
+  }
+  $('t-deduct').innerHTML=h;
+}
+
+function renderRecent(){
+  var s=sortState.recent, rows=DATA.recent.slice();
+  rows.sort(function(a,b){
+    var x=a[s.k],y=b[s.k];
+    return (typeof x==='string'? x.localeCompare(y) : x-y)*s.d;
+  });
+  var h='';
+  if(!rows.length){ h='<tr><td colspan="7" class="empty">今天还没有请求</td></tr>'; }
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i], hot=r.cache<50;
+    h+='<tr><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.model)+'</td>'
+      +'<td class="n">'+r.prompt.toLocaleString()+'</td><td class="n">'+r.completion.toLocaleString()+'</td>'
+      +'<td class="n">'+r.total.toLocaleString()+'</td>'
+      +'<td class="n'+(hot?' bad':'')+'">'+cr(r.credit)+'</td>'
+      +'<td class="n'+(r.cache>90?'':' warn')+'">'+r.cache.toFixed(1)+'%</td></tr>';
+  }
+  $('t-recent').querySelector('tbody').innerHTML=h;
+  markSort('t-recent','recent');
+}
+
+var modelView='compact';
+function renderModels(){
+  var q=($('model-q').value||'').toLowerCase();
+  var s=sortState.models, rows=DATA.models.filter(function(m){
+    return !q || m.id.toLowerCase().indexOf(q)>=0;
+  });
+  rows.sort(function(a,b){ return (a[s.k]>b[s.k]?1:a[s.k]<b[s.k]?-1:0)*s.d; });
+  var tbl=$('t-models');
+  tbl.classList.toggle('detail', modelView==='detail');
+  var span = modelView==='detail' ? 10 : 4;
+  var Y='<span class="yn">✓</span>', N='<span class="no2">—</span>';
+  var h='';
+  if(!rows.length){ h='<tr><td colspan="'+span+'" class="empty">没有匹配的模型</td></tr>'; }
+  for(var i=0;i<rows.length;i++){
+    var m=rows[i];
+    h+='<tr><td>'+esc(m.id)+(m.rate===0?' <span class="tg g">免费</span>':'')+'</td>'
+      +'<td class="n" style="'+(m.rate===0?'color:var(--green);font-weight:600':'')+'">'+rate(m.rate)+'</td>'
+      +'<td class="n">'+m.ctx.toLocaleString()+'</td>'
+      +'<td class="dcol n">'+(m.vision?Y:N)+'</td>'
+      +'<td class="dcol n">'+(m.tools?Y:N)+'</td>'
+      +'<td class="dcol n">'+(m.reason?Y:N)+'</td>'
+      +'<td class="dcol">'+esc(m.vendor)+'</td>'
+      +'<td class="dcol n">'+esc(m.temp)+'</td>'
+      +'<td class="fs12 sub">'+(m.levels.length?m.levels.join(' / '):'—')+'</td></tr>';
+    if(modelView==='detail'){
+      h+='<tr><td class="dsub" colspan="10" style="white-space:normal;padding-top:0;border-bottom:1px solid var(--line2)">'
+        +'<span class="fs12 sub">'+esc(m.desc||'')+'</span></td></tr>';
+    }
+  }
+  tbl.querySelector('tbody').innerHTML=h;
+  markSort('t-models','models');
+}
+
+function markSort(tblId,key){
+  var ths=$(tblId).querySelectorAll('th.sortable');
+  for(var i=0;i<ths.length;i++){
+    var ar=ths[i].querySelector('.ar'); if(!ar) continue;
+    if(ths[i].getAttribute('data-k')===sortState[key].k){ ar.textContent=sortState[key].d>0?'▴':'▾'; }
+    else { ar.textContent=''; }
+  }
+}
+
+function renderChart(){
+  var hs=DATA.hourly, max=0, i;
+  for(i=0;i<hs.length;i++){ if(hs[i].t>max) max=hs[i].t; }
+  var box=$('chart'), x=$('chart-x');
+  if(max===0){
+    box.innerHTML='<div class="empty" style="width:100%"><span class="ic">○</span>今天还没有调用，趋势图等有数据后自动出现。</div>';
+    x.innerHTML=''; $('chart-note').textContent='';
+    return;
+  }
+  var h='', xh='', sum=0, cred=0, peak=hs[0];
+  for(i=0;i<hs.length;i++){
+    var pct=Math.round(hs[i].t/max*100);
+    h+='<i data-h="'+hs[i].h+'" data-t="'+hs[i].t+'" data-c="'+hs[i].c+'" style="height:'+Math.max(pct,2)+'%"'+(hs[i].t===0?' class="z"':'')+'></i>';
+    xh+='<span>'+(i%3===0?hs[i].h:'')+'</span>';
+    sum+=hs[i].t; cred+=hs[i].c;
+    if(hs[i].t>peak.t) peak=hs[i];
+  }
+  box.innerHTML=h; x.innerHTML=xh;
+  $('chart-note').innerHTML='峰值在 <b>'+peak.h+':00</b>（'+cn(peak.t)+' tokens，'+cr(peak.c)+' 积分）；全天 '+cn(sum)+' tokens / '+cr(cred)+' 积分。';
+  bindTip(box);
+}
+
+function bindTip(box){
+  var tip=$('tip'), bars=box.querySelectorAll('i[data-h]');
+  for(var i=0;i<bars.length;i++){
+    bars[i].addEventListener('mouseenter',function(e){
+      var d=e.target.dataset;
+      tip.innerHTML='<b>'+d.h+':00</b>　'+cn(+d.t)+' tokens　'+cr(+d.c)+' 积分';
+      tip.classList.add('on');
+    });
+    bars[i].addEventListener('mousemove',function(e){
+      tip.style.left=Math.min(e.clientX+14, window.innerWidth-190)+'px';
+      tip.style.top=(e.clientY-46)+'px';
+    });
+    bars[i].addEventListener('mouseleave',function(){ tip.classList.remove('on'); });
+  }
+}
+
+function renderKpi(){
+  var t=DATA.today||{}, c=DATA.credits||{remain:0};
+  var perf=DATA.perf||[], ms=0, tps=0, i;
+  for(i=0;i<perf.length;i++){ ms+=perf[i].avgMs||0; tps+=perf[i].tps||0; }
+  var avgMs=perf.length?Math.round(ms/perf.length):0;
+  var avgTps=perf.length?Math.round(tps/perf.length):0;
+  var cards=[
+    {l:'请求数',v:t.requests||0,s:'次',x:'缓存命中 '+(t.cachePct||0)+'%'},
+    {l:'tokens',v:cn(t.tokens||0),s:'',x:'今日新增 +'+(t.gain||0)+' 积分'},
+    {l:'消耗积分',v:(t.credit||0).toFixed(2),s:'',x:'余额剩 '+c.remain.toFixed(2)},
+    {l:'平均耗时',v:avgMs?(avgMs/1000).toFixed(1):'—',s:'秒',x:'生成速度 '+avgTps+' t/s'}
+  ];
+  var h='';
+  for(var i=0;i<cards.length;i++){
+    var k=cards[i];
+    h+='<div class="card"><div class="lbl">'+k.l+'</div><div class="big">'+k.v+(k.s?'<small>'+k.s+'</small>':'')+'</div>'
+      +'<div class="mt8 fs12 sub">'+k.x+'</div></div>';
+  }
+  $('kpi-row').innerHTML=h;
+}
+
+function renderTables(){
+  var i, h='';
+  /* 账号用量透视 */
+  var ba=DATA.byAcct||[];
+  if(!ba.length){
+    $('t-acct').innerHTML='<tr><td colspan="5" class="empty">今天还没有请求。</td></tr>';
+  }else{
+    var mx=0; for(i=0;i<ba.length;i++){ if(ba[i].credit>mx) mx=ba[i].credit; }
+    h='';
+    for(i=0;i<ba.length;i++){
+      var a=ba[i], share=mx?Math.round(a.credit/mx*100):0;
+      h+='<tr><td>'+esc(a.name)+'</td><td class="n">'+a.requests+'</td><td class="n">'+cn(a.tokens)+'</td>'
+        +'<td class="n">'+a.credit.toFixed(2)+'</td>'
+        +'<td><div class="bar" style="height:5px"><i style="width:'+share+'%"></i></div></td></tr>';
+    }
+    $('t-acct').innerHTML=h;
+  }
+  /* 模型性能 */
+  var pf=DATA.perf||[];
+  if(!pf.length){
+    $('t-perf').innerHTML='<tr><td colspan="5" class="empty">今天还没有请求。</td></tr>';
+  }else{
+    h='';
+    for(i=0;i<pf.length;i++){
+      var p=pf[i];
+      h+='<tr><td>'+esc(p.model)+'</td><td class="n">'+p.requests+'</td><td class="n">'+cn(p.tokens)+'</td>'
+        +'<td class="n">'+(p.tps?p.tps+' t/s':'—')+'</td><td class="n">'+p.credit.toFixed(2)+'</td></tr>';
+    }
+    $('t-perf').innerHTML=h;
+  }
+  /* 账号 × 模型 明细 */
+  var bp=DATA.byPair||[];
+  if(!bp.length){
+    $('t-usage').innerHTML='<tr><td colspan="5" class="empty">今天还没有请求。</td></tr>';
+  }else{
+    h='';
+    for(i=0;i<bp.length&&i<12;i++){
+      var q=bp[i];
+      h+='<tr><td>'+esc(q.acct)+'</td><td>'+esc(q.model)+'</td><td class="n">'+q.requests+'</td>'
+        +'<td class="n">'+cn(q.tokens)+'</td><td class="n">'+q.credit.toFixed(2)+'</td></tr>';
+    }
+    $('t-usage').innerHTML=h;
+  }
+
+  var h='';
+  for(var i=0;i<DATA.grants.length;i++){
+    var g=DATA.grants[i];
+    var cls=g.st==='使用中'?'g':(g.st==='可用'?'b':'');
+    h+='<tr><td>'+esc(g.name)+'</td><td class="mono">'+esc(g.at)+'</td><td class="n">'+g.size+'</td>'
+      +'<td class="n">'+g.left.toFixed(2)+'</td><td class="mono">'+esc(g.exp)+'</td>'
+      +'<td><span class="tg '+cls+'">'+esc(g.st)+'</span></td></tr>';
+  }
+  $('t-grants').innerHTML=h;
+}
+
+function renderTasks(){
+  DATA.tasks = DATA.tasks || [];
+  var h='';
+  for(var i=0;i<DATA.tasks.length;i++){
+    var t=DATA.tasks[i];
+    h+='<div class="row mt8"><div class="task" style="flex:1">'
+      +'<div class="ic'+(t.done?' g':'')+'">'+(t.done?'✓':'○')+'</div>'
+      +'<div><h4>'+esc(t.n)+'</h4><p>'+esc(t.d)+'</p></div>'
+      +'<div class="sp"></div><div class="chk'+(t.done?'':' no')+'">'+(t.done?'✓':'')+'</div>'
+      +'</div></div>';
+  }
+  $('task-list').innerHTML=h;
+}
+
+function renderClients(){
+  DATA.clients = (DATA.clientsRaw && DATA.clientsRaw.length) ? DATA.clientsRaw : (DATA.clients || []);
+  var h='';
+  for(var i=0;i<DATA.clients.length;i++){
+    var c=DATA.clients[i];
+    h+='<div class="cli"><div class="ic" style="background:'+c.color+'">'+c.ab+'</div>'
+      +'<div style="flex:1;min-width:190px"><h4>'+esc(c.n)+'</h4><p>'+esc(c.desc)+'</p></div>'
+      +'<span class="tg '+c.tagCls+'">'+esc(c.tag)+'</span>'
+      +'<button class="btn s'+(c.primary?' p':'')+'" '+(c.disabled?'disabled':'')
+      +' data-act="'+(c.action==='一键还原'?'agents_restore':'agents_apply')+'" data-client="'+esc(c.key||'')+'"'
+      +' data-confirm="'+esc(c.confirm)+'">'+esc(c.action)+'</button></div>';
+  }
+  $('cli-list').innerHTML=h;
+}
+
+function renderConv(){
+  DATA.conversations = DATA.conversations || [];
+  if(!DATA.conversations.length){
+    $('t-conv').innerHTML='<tr><td colspan="5" class="empty">还没有对话记录</td></tr>'; return;
+  }
+  var h='';
+  for(var i=0;i<DATA.conversations.length;i++){
+    var c=DATA.conversations[i];
+    h+='<tr'+(i===0?' style="font-weight:650"':'')+'><td>'+esc(c.when)+'</td><td class="n">'+c.requests+'</td>'
+      +'<td class="n">'+c.turns+'</td><td class="n">'+c.tokens.toLocaleString()+'</td><td class="n">'+cr(c.credit)+'</td></tr>';
+  }
+  $('t-conv').innerHTML=h;
+}
+
+var logFilter={q:'',l:'all'};
+function renderLog(){
+  DATA.logs = DATA.logs || [];
+  var q=logFilter.q.toLowerCase(), lv=logFilter.l, h='', n=0;
+  for(var i=0;i<DATA.logs.length;i++){
+    var L=DATA.logs[i];
+    if(lv==='w' && L.l==='i') continue;
+    if(lv==='e' && L.l!=='e') continue;
+    if(q && L.m.toLowerCase().indexOf(q)<0 && L.t.indexOf(q)<0) continue;
+    n++;
+    h+='<div class="li"><t>'+esc(L.t)+'</t><b>'+({i:'INFO',w:'WARN',e:'ERROR',s:'DEBUG'})[L.l]+'</b><p>'+esc(L.m)+'</p></div>';
+  }
+  if(!n) h='<div class="empty"><span class="ic">○</span>没有匹配的日志</div>';
+  $('log-box').innerHTML=h;
+}
+
+function renderAll(){
+  renderTop(); renderAccounts(); renderAccountTable(); renderActivity(); renderRecent(); renderModels();
+  renderEstimate(); renderHeatmap(); renderDeductions();
+  renderChart(); renderKpi(); renderTables(); renderTasks();
+  renderClients(); renderConv(); renderLog();
+}
+
+/* ============ 交互 ============ */
+function toast(msg){
+  var t=$('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('on');},2200);
+}
+var dlgCb=null;
+function confirmDlg(title,text,cb){
+  $('dlg-t').textContent=title; $('dlg-p').textContent=text;
+  dlgCb=cb; $('mask').classList.add('on');
+}
+$('dlg-no').onclick=function(){ $('mask').classList.remove('on'); dlgCb=null; };
+$('dlg-yes').onclick=function(){
+  $('mask').classList.remove('on');
+  if(dlgCb){ dlgCb(); dlgCb=null; }
+  toast('已执行');
+};
+$('mask').addEventListener('click',function(e){ if(e.target===$('mask')){ $('mask').classList.remove('on'); dlgCb=null; } });
+
+document.addEventListener('click',function(e){
+  var el=e.target && e.target.closest ? e.target.closest('[data-confirm]') : null;
+  if(!el) return;
+  var actName=el.getAttribute('data-act');
+  if(!actName) return;              // 没挂动作的，交给各自的 onclick
+  e.preventDefault();
+  var uid=el.getAttribute('data-uid') || undefined;
+  var extra={};
+  if(el.getAttribute('data-enabled')!==null) extra.enabled = el.getAttribute('data-enabled')==='1';
+  if(el.getAttribute('data-product')) extra.product = el.getAttribute('data-product');
+  if(el.getAttribute('data-client')) extra.client = el.getAttribute('data-client');
+  if(el.getAttribute('data-weight')) extra.weight = Number(el.getAttribute('data-weight'));
+  if(el.hasAttribute('data-note')) extra.note = el.getAttribute('data-note');
+  if(uid) extra.uid = uid;
+  confirmDlg(el.getAttribute('data-title')||'确认操作',
+             el.getAttribute('data-confirm'),
+             function(){ runAction(actName, extra, el); });
+});
+
+function openPage(key){
+  var n=document.querySelector('.nav[data-p="'+key+'"]');
+  if(!n) return;
+  document.querySelectorAll('.nav').forEach(function(x){x.classList.remove('on')});
+  n.classList.add('on');
+  document.querySelectorAll('.page').forEach(function(s){s.classList.remove('on')});
+  $('p-'+key).classList.add('on');
+  var m=document.getElementById('main'); if(m) m.scrollTop=0;
+}
+document.querySelectorAll('.nav').forEach(function(n){
+  n.addEventListener('click',function(){
+    var k=n.getAttribute('data-p');
+    openPage(k);
+    try{ history.replaceState(null,'','#'+k); }catch(e){}
+  });
+});
+/* 深链：/wb-panel#dash 直接打开数据看板；?theme=dark 强制深色（截图/分享用） */
+(function(){
+  var h=(location.hash||'').replace('#','');
+  if(h && document.getElementById('p-'+h)) openPage(h);
+  var m=/[?&]theme=(light|dark)/.exec(location.search||'');
+  if(m) setTheme(m[1]);
+  /* 兼容上游看板的 ?tab= 书签，别让老链接打开是空的 */
+  var t=/[?&]tab=([a-z]+)/.exec(location.search||'');
+  if(t && !h){
+    var MAP={gateway:'gw',accounts:'gw',tasks:'task',dash:'dash',
+             agents:'agent',settings:'set',logs:'log'};
+    var k=MAP[t[1]];
+    if(k && document.getElementById('p-'+k)) openPage(k);
+  }
+})();
+
+document.querySelectorAll('.sw').forEach(function(s){
+  s.addEventListener('click',function(){
+    var c=s.getAttribute('data-confirm');
+    if(c && s.classList.contains('on')){ confirmDlg('确认关闭',c,function(){ s.classList.remove('on'); }); return; }
+    s.classList.toggle('on');
+  });
+});
+
+document.querySelectorAll('.seg').forEach(function(seg){
+  seg.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click',function(){
+      seg.querySelectorAll('button').forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');
+      if(seg.id==='seg-log'){ logFilter.l=b.getAttribute('data-l'); renderLog(); }
+      if(seg.id==='seg-theme'){ setTheme(b.getAttribute('data-t')); }
+    });
+  });
+});
+
+$('model-q').addEventListener('input',renderModels);
+$('rail-theme').onclick=function(){
+  var cur=document.documentElement.getAttribute('data-theme')||'light';
+  setTheme(cur==='dark'?'light':'dark');
+};
+document.querySelectorAll('#seg-model button').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('#seg-model button').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on');
+    modelView=b.getAttribute('data-v');
+    renderModels();
+  });
+});
+$('log-q').addEventListener('input',function(){ logFilter.q=this.value; renderLog(); });
+
+document.querySelectorAll('th.sortable').forEach(function(th){
+  th.addEventListener('click',function(){
+    var tbl=th.closest('table').id, key=tbl==='t-recent'?'recent':'models';
+    var k=th.getAttribute('data-k');
+    if(sortState[key].k===k){ sortState[key].d*=-1; } else { sortState[key].k=k; sortState[key].d=1; }
+    if(key==='recent') renderRecent(); else renderModels();
+  });
+});
+
+function setTheme(t){
+  if(t==='auto'){ document.documentElement.removeAttribute('data-theme'); }
+  else { document.documentElement.setAttribute('data-theme',t); }
+  try{ localStorage.setItem('wb-theme',t); }catch(e){}
+  $('dock-theme').classList.toggle('on', document.documentElement.getAttribute('data-theme')==='dark');
+}
+$('dock-theme').onclick=function(){
+  var cur=document.documentElement.getAttribute('data-theme')||'light';
+  setTheme(cur==='dark'?'light':'dark');
+};
+$('dock-refresh').onclick=function(){ renderAll(); toast('已刷新'); };
+$('dock-export').onclick=function(){ confirmDlg('导出','把当前筛选出的请求流水导出为 CSV？',function(){}); };
+$('dock-dash').onclick=function(){ document.querySelector('.nav[data-p="dash"]').click(); };
+$('dock-set').onclick=function(){ document.querySelector('.nav[data-p="set"]').click(); };
+
+try{
+  var st=localStorage.getItem('wb-theme');
+  if(st) setTheme(st);
+}catch(e){}
+bindImport();
+boot();
+</script>
+</body>
+</html>
